@@ -226,6 +226,7 @@ struct npu_service_device {
     struct npu_api_symbol *api_symbols;
     size_t api_symbol_count;
     struct npu_kernel_module *kernel_modules;
+    uint64_t kernel_debug_next;
     struct npu_mmu mmu;
 };
 

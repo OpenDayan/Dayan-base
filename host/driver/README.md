@@ -345,6 +345,14 @@ slot，Host 只写 response/status，Device 确认后 invalidate 并复制回调
 提交前失败可立即释放；一旦尝试发布命令却未收到匹配响应，allocation 不重新分配，只在
 HAL 关闭时统一回收。
 
+### 算子调试信息导出
+
+给 Server 设置 `DAYAN_KERNEL_DEBUG_DIR` 可将新加载算子的原始 ELF 和实际 Device 段地址导出到
+调用方创建的私有目录。算子可用 `-g` 编译以保留 DWARF。文件从 `k0.debug` 开始编号，每个文件
+先按行记录十进制 ELF 段索引和十六进制 Device 地址，空行后为完整 ELF。Server 以原子重命名发布
+完整文件。同一算子加载的缓存命中复用原来的编号。调试器连接后可创建 `attached`，导入 `kN.debug`
+后创建 `kN.ready`，让 Server 在首次执行前等待导入完成，最多等待三秒。
+
 ## proc profile trace
 
 profile 是设备级、单会话能力。`npu_profile_start()` 默认通过 HAL 分配 16 MiB 普通

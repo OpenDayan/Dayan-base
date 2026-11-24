@@ -18,10 +18,14 @@
 
 #include <elf.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #define NPU_KERNEL_TEXT_ARENA_SIZE UINT64_C(0x01000000)
 
@@ -1077,6 +1081,71 @@ static int fencei_cluster(npu_service_device_t *runtime, uint32_t cluster,
                                  fencei_core, &call);
 }
 
+/* The debugger needs the original relocatable ELF, including DWARF, and
+ * the device address selected for each section. Publish only complete
+ * records and keep the normal loader independent of debugger I/O failures. */
+static void publish_kernel_debug(npu_service_device_t *runtime,
+                                 const struct elf_view *elf,
+                                 const struct load_section *sections)
+{
+    const char *directory = getenv("DAYAN_KERNEL_DEBUG_DIR");
+    char temporary[48], filename[48], acknowledged[48];
+    size_t index;
+    int dirfd, fd, failed = 0;
+    FILE *output;
+    uint64_t id;
+
+    if (!directory || !*directory)
+        return;
+    id = runtime->kernel_debug_next++;
+    snprintf(temporary, sizeof(temporary), ".k%" PRIu64 ".tmp", id);
+    snprintf(filename, sizeof(filename), "k%" PRIu64 ".debug", id);
+    snprintf(acknowledged, sizeof(acknowledged), "k%" PRIu64 ".ready", id);
+    dirfd = open(directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (dirfd < 0)
+        goto report;
+    fd = openat(dirfd, temporary,
+                O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0)
+        goto close_dir;
+    output = fdopen(fd, "wb");
+    if (!output) {
+        close(fd);
+        goto remove_tmp;
+    }
+    for (index = 1; index < elf->header.e_shnum; ++index) {
+        if (sections[index].loaded &&
+            fprintf(output, "%zu %" PRIx64 "\n", index, sections[index].address) < 0) {
+            failed = 1;
+            break;
+        }
+    }
+    if (!failed && (fputc('\n', output) == EOF ||
+                    fwrite(elf->data, 1, elf->size, output) != elf->size))
+        failed = 1;
+    if (fclose(output) == EOF)
+        failed = 1;
+    if (!failed && renameat(dirfd, temporary, dirfd, filename) == 0) {
+        /* A connected debugger can bind pending breakpoints before the
+         * first launch. The wait is bounded and only applies while attached. */
+        const struct timespec interval = { .tv_nsec = 10000000L };
+        for (unsigned i = 0; i < 300; ++i) {
+            if (faccessat(dirfd, "attached", F_OK, 0) != 0 ||
+                faccessat(dirfd, acknowledged, F_OK, 0) == 0)
+                break;
+            nanosleep(&interval, NULL);
+        }
+        close(dirfd);
+        return;
+    }
+remove_tmp:
+    unlinkat(dirfd, temporary, 0);
+close_dir:
+    close(dirfd);
+report:
+    fprintf(stderr, "dayan_server: could not publish debug info for k%" PRIu64 "\n", id);
+}
+
 static int load_kernel_module(npu_service_device_t *runtime,
                               npu_hal_core_t target, const void *object,
                               size_t object_size,
@@ -1227,6 +1296,7 @@ static int load_kernel_module(npu_service_device_t *runtime,
         goto fail;
     exports = 0;
     export_count = 0;
+    publish_kernel_debug(runtime, &elf, sections);
     *module_out = module;
     status = 0;
 fail:
