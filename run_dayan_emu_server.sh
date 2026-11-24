@@ -92,7 +92,7 @@ if pgrep -f "$emu_dir/bin/dayan-emu" >/dev/null 2>&1 || \
 fi
 
 mkdir -p "$build_dir" "$mount_dir"
-make -C "$repo_dir" -j"$build_jobs" device host-driver
+make -C "$repo_dir" -j"$build_jobs" device host-driver URAM_SIZE=0xc0000
 cleanup_devices
 
 "$emu_dir/bin/dayan-emu" -c "$dayan_emu_harts" \
@@ -124,6 +124,7 @@ NPU_DEVICE_PREFIX="$mount_dir" \
 NPU_CORE_MASK="$(( (1 << dayan_emu_harts) - 1 ))" \
 DAYAN_SERVER_SOCKET="$socket_path" \
     "$repo_dir/run_server.sh" \
+        --cores-per-cluster "$dayan_emu_harts" --uram-size 0xc0000 \
         --normal-memory-size-mib "$dayan_emu_memory_mib" &
 server_pid=$!
 
