@@ -24,33 +24,12 @@ LIBDIR      ?= $(PREFIX)/lib
 DATADIR     ?= $(PREFIX)/share
 DAYAN_SDKDIR ?= $(LIBDIR)/dayan
 DAYAN_FIRMWAREDIR ?= $(DAYAN_SDKDIR)/firmware
-QEMU_DIR ?= deps/QEMU
-QEMU_BUILD_DIR ?= $(QEMU_DIR)/build
-QEMU_BIN ?= $(QEMU_BUILD_DIR)/qemu-system-riscv64
-QEMU_DL_BIN ?= $(QEMU_BUILD_DIR)/dl-riscv64
 
-.PHONY: all clean check install qemu qemu-deps device device-check device-bl0 device-tests docs docs-check \
+.PHONY: all clean check install device device-bl0 device-tests docs docs-check \
 	host-driver host-driver-check dycc dycc-check dyperf dyperf-check \
 	demo demo-check
 
-all: qemu device host-driver dycc dyperf demo
-
-qemu: $(QEMU_BIN) $(QEMU_DL_BIN)
-
-qemu-deps:
-	@if [ ! -f "$(QEMU_DIR)/configure" ]; then \
-		git submodule update --init $(QEMU_DIR); \
-	fi
-
-$(QEMU_BUILD_DIR)/Makefile: | qemu-deps
-	mkdir -p $(QEMU_BUILD_DIR)
-	cd $(QEMU_BUILD_DIR) && ../configure --target-list=riscv64-softmmu
-
-$(QEMU_BIN): $(QEMU_BUILD_DIR)/Makefile
-	$(MAKE) -C $(QEMU_BUILD_DIR)
-
-$(QEMU_DL_BIN): $(QEMU_BIN)
-	$(MAKE) -C $(QEMU_BUILD_DIR) dl-riscv64
+all: device host-driver dycc dyperf demo
 
 device:
 	$(MAKE) -C device all
@@ -60,9 +39,6 @@ device-tests:
 
 device-bl0:
 	$(MAKE) -C device/bl0 all
-
-device-check: qemu
-	$(MAKE) -C device check QEMU_SYSTEM_RISCV64="$(abspath $(QEMU_BIN))"
 
 host-driver:
 	$(MAKE) -C host/driver all
@@ -94,7 +70,7 @@ docs:
 docs-check:
 	$(MAKE) -C dayan_kernel_docs check
 
-check: device-check host-driver-check dycc-check dyperf-check demo-check
+check: host-driver-check dycc-check dyperf-check demo-check
 
 install: all
 	PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)" BINDIR="$(BINDIR)" \

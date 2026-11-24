@@ -6,8 +6,7 @@
 
 固件和算子使用 LLVM 的 RISC-V bare-metal target；dycc 本身在 Host 上运行，并链接
 Clang tooling 库。构建机需要 clang/clang++、lld、LLVM binutils、
-\code{llvm-config} 和 \code{libclang-cpp}。运行回归测试还需要
-\code{qemu-system-riscv64}。
+\code{llvm-config} 和 \code{libclang-cpp}。Device 回归使用 Dayan-emu 提供的模拟器。
 
 \subsection{构建仓库}
 
@@ -130,14 +129,11 @@ dycc 对每个翻译单元执行四个阶段：
 \begin{dayancode}
 make dycc-check
 make check
-
-# QEMU 不在 PATH 时
-make check QEMU_SYSTEM_RISCV64=/path/to/qemu-system-riscv64
 \end{dayancode}
 
-\code{make check} 运行固件静态检查、Host Runtime/dycc 测试，并在 QEMU \code{virt}
-上执行 Device 基础组件回归。XDMA、mailbox 和完整 kernel launch 由
-\code{host/driver/run_dayan_emu_smoke.sh} 验证。
+\code{make check} 运行 Host Driver、dycc、dyperf 和 demo 检查。在 Dayan-emu 仓库中
+运行 \code{make device-tests} 可编译并执行 Device 用例。\code{DAYAN_SIM_SMOKE=1 make sim}
+验证模拟器启动与 Host 算子加载。
 
 仓库的 \code{.vscode/settings.json} 为 IntelliSense 提供空的
 \code{__host__}/\code{__device__}/\code{__kernel__} 宏和两侧 include path；这些

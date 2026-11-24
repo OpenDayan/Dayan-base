@@ -484,11 +484,8 @@ build/host/driver/dayan_server \
 make -C host/driver check
 ```
 
-完整链路默认使用 `~/dayan-emu`、`~/QEMU/build/dl-riscv64`、4 个 Core：
-
-```sh
-make -C host/driver dayan_emu-smoke
-```
+在 Dayan-emu 仓库运行 `DAYAN_SIM_SMOKE=1 make sim` 可验证内嵌固件启动、Runtime 连接
+和算子加载。
 
 模拟器或硬件已经独立运行并暴露 XDMA 兼容设备文件时，从仓库根目录启动 Server：
 
@@ -515,6 +512,6 @@ Server 还会记录 Runtime control/data 连接的建立与断开，以及停止
 ./run_dayan_emu_server.sh
 ```
 
-默认 QEMU DRAM 和 HAL Normal memory 均为 4096 MiB。可用 `DAYAN_EMU_MEMORY_MIB` 同时覆盖两者；BL1 的 `RAM_SIZE` 仍只描述固件链接区域。还可用 `DAYAN_EMU_DIR`、`QEMU_DL_BIN`、`NPU_DEVICE_PREFIX` 和 `DAYAN_EMU_HARTS=1..4` 覆盖其余配置。4-core smoke 同时验证 BL0/BL1 启动、API ELF 动态
-重定位、令牌化 H2D/D2H 直传、`kSingleCore` 网格、`kFourCore` Cluster 网格，以及
-`kFourCore` 对 `task_dim.x == 4` 的约束和性能采样满缓冲区、尾批次的端到端传输。
+默认 QEMU DRAM 和 HAL Normal memory 均为 4096 MiB。可用 `DAYAN_EMU_MEMORY_MIB`
+同时覆盖两者；BL1 的 `RAM_SIZE` 描述固件链接区域。还可用 `DAYAN_EMU_DIR`、
+`QEMU_DL_BIN`、`NPU_DEVICE_PREFIX` 和 `DAYAN_EMU_HARTS=1..4` 覆盖其余配置。

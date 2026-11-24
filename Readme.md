@@ -66,24 +66,16 @@ slot 数组，按线程索引访问；不能把多个线程的独立状态合并
 
 ## 构建
 
-需要本机 `clang`、`ld.lld`、LLVM binutils 和 `qemu-system-riscv64`：
+需要本机 `clang`、`ld.lld` 和 LLVM binutils：
 
 ```sh
 make
 make check
 ```
 
-`make check` 会先执行 ELF/ABI 静态检查，并验证链接器拒绝可变全局、自定义可写 section、
-固件 coherent 对象和未按 cache line 隔离的存储步长，再把 `device/tests/` 中的 list、
-RBTree、allocator、math、RPC ABI、printf 和 profile 测试编译为 RV64 bare-metal ELF，并在
-QEMU `virt` 上逐一运行。QEMU 不在 `PATH` 时可显式指定：
-
-```sh
-make check QEMU_SYSTEM_RISCV64=/path/to/qemu-system-riscv64
-```
-
-这些测试覆盖标准 RV64IMAF 上可独立执行的 Device 基础组件；Dayan 自定义执行单元和
-Host↔Device 完整链路仍由 `host/driver/run_dayan_emu_smoke.sh` 在 Dayan-emu 中验证。
+`make check` 运行 Host Driver、dycc、dyperf 和 demo 检查。`make device-tests` 编译裸机测试
+ELF。在 Dayan-emu 仓库运行 `make device-tests` 可编译并执行这些用例，QEMU 由 Dayan-emu
+提供。Host 与 Device 的启动和算子加载可用 Dayan-emu 的 `DAYAN_SIM_SMOKE=1 make sim` 验证。
 
 默认目标为 `rv64imaf_zicsr_zifencei` / `lp64`，使用标准 RV64 `lp64` 调用约定，
 同时允许编译器在函数内部使用 F 指令。`zicsr` 和 `zifencei` 是裸机启动所需的系统
@@ -407,9 +399,8 @@ join-all，因此 root 进入终态时整棵子树已经完成。`dayan_thread_e
 所有公开 libc 函数和 DAPI 分别标注到 `.text.api.libc`、`.text.api.dapi`。完整的
 `npu-os.elf` 仍保留全部系统符号，供固件加载和调试；构建同时根据
 `device/dayan-api.symbols` 生成 `npu-os-api.elf`，其中调试信息及非白名单符号已经移除。
-运行时算子重定位器应只读取这个 API ELF 的符号表，而不能用完整固件 ELF 解析算子
-未定义符号。`make check` 会检查白名单、两个 API section 和 API ELF 的全局符号集合
-完全一致，并分别用 C11 与 C++17 在只有公开 include 路径的环境下编译算子样例。
+运行时算子重定位器用 API ELF 的符号表解析算子的未定义符号。公开 API 的头文件位于
+`device/include/api/`，供 C 和 C++ 算子使用。
 
 `dayan_yield()` 直接登记一个无资源依赖的硬件 Wait 项，token 就是当前 Thread 的
 `tp`。`dayan_wait_lsu/mat/vec/macro()` 仍通过对应执行单元的 Produce/Bar 队列等待前序

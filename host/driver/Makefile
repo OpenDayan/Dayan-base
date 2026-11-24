@@ -17,7 +17,6 @@
 CC ?= cc
 CXX ?= c++
 AR ?= ar
-CLANG ?= clang
 NM ?= nm
 
 ROOT := ../..
@@ -63,8 +62,7 @@ RUNTIME_EXPORT_MAP := runtime/exports.map
 COMPAT_LIB := $(BUILD)/libnpu_runtime.a
 SERVER_BIN := $(BUILD)/dayan_server
 
-.PHONY: all check clean dayan_emu-smoke dayan_emu-smoke-bin \
-	consecutive-launch-test-bin layer-check runtime-export-check
+.PHONY: all check clean consecutive-launch-test-bin layer-check runtime-export-check
 
 all: $(HAL_LIB) $(SERVICE_LIB) $(RUNTIME_STATIC) $(RUNTIME_SHARED) \
 	$(COMPAT_LIB) $(SERVER_BIN)
@@ -208,36 +206,12 @@ check: all layer-check runtime-export-check $(BUILD)/tests/hal_test \
 	$(BUILD)/tests/profile_parallel_test
 	$(BUILD)/tests/inprocess_test
 
-$(BUILD)/tests/dayan_emu_kernel.o: runtime/tests/dayan_emu_kernel.c
-	@mkdir -p $(dir $@)
-	$(CLANG) --target=riscv64-unknown-elf \
-		-march=rv64imaf_zicsr_zifencei -mabi=lp64 -mcmodel=medany \
-		-mno-relax -msmall-data-limit=0 -ffreestanding -fno-builtin \
-		-fno-common -fno-pic -fno-stack-protector -ffunction-sections \
-		-fdata-sections -O2 -Wall -Wextra -Werror \
-		-Xclang -target-feature -Xclang +txlsu \
-		-I$(ROOT)/device/include/api -c $< -o $@
-
-$(BUILD)/tests/dayan_emu_smoke: runtime/tests/dayan_emu_smoke.c \
-		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) \
-		$(HAL_DATA_OBJECTS) \
-		$(SERVICE_OBJECTS) $(SERVER_OBJECTS) $(RUNTIME_OBJECTS)
-	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
-
 $(BUILD)/tests/consecutive_launches: runtime/tests/consecutive_launches.c \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
-dayan_emu-smoke-bin: all $(BUILD)/tests/dayan_emu_kernel.o \
-	$(BUILD)/tests/dayan_emu_smoke $(BUILD)/tests/consecutive_launches
-
-consecutive-launch-test-bin: all $(BUILD)/tests/dayan_emu_kernel.o \
-	$(BUILD)/tests/consecutive_launches
-
-dayan_emu-smoke: dayan_emu-smoke-bin
-	sh ./run_dayan_emu_smoke.sh
+consecutive-launch-test-bin: $(BUILD)/tests/consecutive_launches
 
 clean:
 	rm -rf $(BUILD)

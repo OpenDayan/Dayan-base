@@ -18,10 +18,7 @@ CLANG       ?= clang
 CLANGXX     ?= clang++
 OBJCOPY     ?= llvm-objcopy
 OBJDUMP     ?= llvm-objdump
-NM          ?= llvm-nm
-READELF     ?= llvm-readelf
 LLVM_AR     ?= llvm-ar
-QEMU_SYSTEM_RISCV64 ?= $(ROOT)/deps/QEMU/build/qemu-system-riscv64
 
 ROOT        := ..
 BUILD       ?= $(ROOT)/build/device
@@ -115,16 +112,14 @@ OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(C_SOURCES)) \
            $(patsubst %.S,$(BUILD)/%.o,$(S_SOURCES))
 DEPS := $(OBJECTS:.o=.d)
 CONFIG_STAMP := $(BUILD)/.config
-API_COMPILE_TEST := $(BUILD)/tests/api_compile.o
-API_CXX_COMPILE_TEST := $(BUILD)/tests/api_compile.cxx.o
 
 $(BUILD)/sche/sche.o $(BUILD)/sche/dapi.o $(BUILD)/platform/platform.o \
 $(BUILD)/platform/tensor_interrupt.o: \
     CFLAGS += $(DAYAN_ISA_FLAGS)
 
-.PHONY: all clean check FORCE bl0 libnpu-os.a baremetal-smoke check-baremetal-dayan_emu
+.PHONY: all clean FORCE bl0 libnpu-os.a
 
-all: $(ELF) $(LIB) $(API_ELF) $(BIN) $(DUMP) bl0 device-tests
+all: $(ELF) $(LIB) $(API_ELF) $(BIN) $(DUMP) bl0
 
 include $(ROOT)/device_tests/rules.mk
 
@@ -134,22 +129,6 @@ $(LIB): $(OBJECTS) $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
 	rm -f $@
 	$(LLVM_AR) rcs $@ $(OBJECTS)
-
-baremetal-smoke: device-test-smoke_test
-
-$(BUILD)/tests/baremetal_dayan_emu.elf: $(DEVICE_TEST_BUILD)/smoke_test/main.c.o \
-        $(BUILD)/tests/baremetal_dayan_emu.o $(LIB) linker.ld
-	$(CLANG) $(LDFLAGS) -Wl,-Map,$@.map,--gc-sections \
-		$(filter %.o,$^) $(LIB) -o $@
-
-$(BUILD)/tests/baremetal_failure.elf: $(BUILD)/tests/baremetal_failure.o \
-        $(BUILD)/tests/baremetal_dayan_emu.o $(LIB) linker.ld
-	$(CLANG) $(LDFLAGS) -Wl,-Map,$@.map,--gc-sections \
-		$(filter %.o,$^) $(LIB) -o $@
-
-check-baremetal-dayan_emu: $(BUILD)/tests/baremetal_dayan_emu.elf \
-                       $(BUILD)/tests/baremetal_failure.elf bl0
-	BUILD_DIR="$(abspath $(BUILD))" bash ./tests/run-baremetal-dayan_emu.sh
 
 bl0:
 	$(MAKE) -C bl0 all
@@ -175,43 +154,6 @@ $(BUILD)/%.o: %.c $(CONFIG_STAMP)
 $(BUILD)/%.o: %.S $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
 	$(CLANG) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
-
-check: $(ELF) $(LIB) $(API_ELF) $(API_COMPILE_TEST) $(API_CXX_COMPILE_TEST) \
-       $(BUILD)/tests/baremetal_api.o baremetal-smoke
-	LLVM_AR="$(LLVM_AR)" NM="$(NM)" READELF="$(READELF)" \
-		SMOKE_ELF="$(abspath $(DEVICE_TEST_BUILD))/smoke_test/smoke_test.elf" \
-		BUILD_DIR="$(abspath $(BUILD))" bash ./tests/check-library.sh
-	NM="$(NM)" OBJDUMP="$(OBJDUMP)" READELF="$(READELF)" \
-		BUILD_DIR="$(abspath $(BUILD))" HARTS="$(HARTS)" \
-		STACK_SIZE="$(STACK_SIZE)" RPC_STACK_SIZE="$(RPC_STACK_SIZE)" \
-		PROFILE_STACK_SIZE="$(PROFILE_STACK_SIZE)" \
-		PROC_SLOT_COUNT="$(PROC_SLOT_COUNT)" \
-		PROC_STACK_SIZE="$(PROC_STACK_SIZE)" \
-		PROC_PRINTF_SIZE="$(PROC_PRINTF_SIZE)" \
-		TRAP_STACK_SIZE="$(TRAP_STACK_SIZE)" \
-		./tests/check-firmware.sh
-	CLANG="$(CLANG)" TEST_BUILD_DIR="$(abspath $(BUILD))/tests/linker" \
-		bash ./tests/check-linker.sh
-	CLANG="$(CLANG)" QEMU_SYSTEM_RISCV64="$(QEMU_SYSTEM_RISCV64)" \
-		TEST_BUILD_DIR="$(abspath $(BUILD))/tests/qemu" \
-		./tests/run-qemu-tests.sh
-
-$(BUILD)/tests/baremetal_api.o: tests/baremetal_api.cpp $(wildcard include/api/*.h) $(CONFIG_STAMP)
-	@mkdir -p $(dir $@)
-	$(CLANGXX) -Iinclude/api $(filter-out -std=c11,$(CFLAGS)) \
-		-std=c++17 -fno-exceptions -fno-rtti -c $< -o $@
-
-$(API_COMPILE_TEST): tests/api_compile.c $(wildcard include/api/*.h) \
-		$(CONFIG_STAMP)
-	@mkdir -p $(dir $@)
-	$(CLANG) -Iinclude/api $(CFLAGS) -MMD -MP -c $< -o $@
-
-$(API_CXX_COMPILE_TEST): tests/api_compile.c $(wildcard include/api/*.h) \
-		$(CONFIG_STAMP)
-	@mkdir -p $(dir $@)
-	$(CLANGXX) -Iinclude/api $(filter-out -std=c11,$(CFLAGS)) \
-		$(DAYAN_ISA_FLAGS) -std=c++17 -fno-exceptions -fno-rtti \
-		-x c++ -c $< -o $@
 
 $(CONFIG_STAMP): FORCE
 	@mkdir -p $(dir $@)

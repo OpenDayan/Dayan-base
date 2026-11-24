@@ -41,6 +41,7 @@ GDN_TARGETS := $(BUILD)/gdn_tgmt $(BUILD)/gdn_sw_vec_tgmt $(BUILD)/gdn_sw
 TARGETS := $(SIMPLE_TARGETS) $(FLASH_ATTENTION_TARGETS) $(GDN_TARGETS)
 
 .PHONY: all list check clean toolchain
+.DELETE_ON_ERROR:
 
 all: $(TARGETS)
 

@@ -92,14 +92,7 @@ if pgrep -f "$emu_dir/bin/dayan-emu" >/dev/null 2>&1 || \
 fi
 
 mkdir -p "$build_dir" "$mount_dir"
-make -C "$repo_dir" -j"$build_jobs" all
-if [ ! -f "$repo_dir/device/bl0/bootrom.elf" ]; then
-    if ! command -v riscv64-unknown-elf-gcc >/dev/null 2>&1; then
-        echo "missing device/bl0/bootrom.elf and riscv64-unknown-elf-gcc" >&2
-        exit 2
-    fi
-    make -C "$repo_dir/device/bl0" all
-fi
+make -C "$repo_dir" -j"$build_jobs" device host-driver
 cleanup_devices
 
 "$emu_dir/bin/dayan-emu" -c "$dayan_emu_harts" \

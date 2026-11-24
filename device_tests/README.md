@@ -32,10 +32,13 @@ make -C device_tests VEC/vec_check_int_add_test
 make -C device_tests clean           # Remove build/device_tests only
 ```
 
-`make -C device all` also builds every test. The device Makefile supplies the
-same compiler, ABI, configuration and linker symbols to both the library and
+Build tests explicitly with the targets above. The device Makefile supplies the same
+compiler, ABI, configuration and linker symbols to both the library and
 the tests. `CLANG`, `CLANGXX`, `HARTS` and the other device build settings can be
 passed on the make command line. Dependencies on included headers are tracked.
+
+Run `make device-tests` from the Dayan-emu repository to execute the images.
+Set `DAYAN_BASE_DIR` to use a separate Dayan-base checkout.
 
 The ELF entry and the BIN load address are `0x80000000`. Default output uses
 a fixed 4096-byte DRAM circular buffer, retaining the most recent bytes without

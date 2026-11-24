@@ -69,8 +69,8 @@ Each `device_tests/*_test/` directory is discovered automatically. Its `.c`,
 `.cpp`, `.cc` and `.S` files are compiled and linked together with `libnpu-os.a`;
 all objects, dependency files, ELF, BIN and map go under
 `build/device_tests/<directory>/`. Run `make device-tests` or
-`make -C device_tests` to build every test directory. `make -C device all`
-also builds these tests. See `device_tests/README.md` for the directory layout.
+`make -C device_tests` to build every test directory. See `device_tests/README.md`
+for the directory layout.
 
 For an external object, use the same target ABI and configuration as the
 archive. For a default build, run from the repository root:
@@ -182,20 +182,7 @@ DONE is still handled by the simulator's timeout.
 
 ## Validation
 
-```sh
-make -C device check
-make -C device check-baremetal-dayan_emu
-```
-
-The first command checks archive membership, linker retention, C/C++ descriptor
-ABI, allocator boundaries, RPC services and the existing firmware tests. The
-second uses `~/dayan-emu` and its QEMU build, with no Host server, and sets all
-four PCs directly to `0x80000000`. It checks both successful execution and an
-illegal-instruction fault followed by another test. Override `DAYAN_EMU_DIR`
-or `QEMU_DL_BIN` to select compatible simulator builds. Its temporary processes,
-mount and IPC resources are removed after each case.
-
-The dedicated Dayan-emu check image links a semihosting override of `platform_print`.
-The default archive hook, `baremetal-smoke` and normal `device_tests` use the
-DRAM circular buffer described above. Dayan-emu verifies functional behavior,
-not RTL timing.
+Run `make device-tests` from the Dayan-emu repository to build and execute the
+test images. Use `DEVICE_TESTS=smoke_test` to select a single test. The default
+archive hook publishes the device console through the DRAM circular buffer and
+reports completion through the mailbox.
