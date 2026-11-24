@@ -14,7 +14,7 @@
  * See the Mulan PSL v2 for more details.
 ***************************************************************************************/
 
-#include "../../../instr_enc/tx_test.h"
+#include "../physical_range.hpp"
 #include "../../../instr_enc/tx_macro_enc.h"
 
 namespace matcheck {
@@ -120,7 +120,7 @@ static void tensor_run()
     using namespace matcheck;
     txenc::sb_bar<txenc::UNIT_GLOBAL>();
     const u64 saved_context = txenc::read_tcsr<txenc::UNIT_GLOBAL, 16>();
-    txenc::write_tcsr<txenc::UNIT_GLOBAL, 16>(0x2001020083000UL);
+    txenc::write_tcsr<txenc::UNIT_GLOBAL, 16>(0x2001020080000UL | (test_window_granules << 8));
     reinterpret_cast<volatile u64 *>(txtst::OUT_DDR + 0x110000)[0] =
         txenc::read_tcsr<txenc::UNIT_GLOBAL, 16>();
     fill(0, 960, 0xd3);
@@ -136,8 +136,9 @@ static void tensor_run()
     txtst::wait_lsu();
     const unsigned config_0[32] = {7, 0, 0, 1, 0, 0, 0, 7, 64, 0, 0, 0, 64, 64, 0, 0, 0, 0, 33288, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
     configure<0>(config_0);
-    issue<0, 0, 0>(txtst::URAM_BASE + 786432, txtst::URAM_BASE + 224, txtst::URAM_BASE + 800);
-    txtst::wait_mat();
+    check_physical_range_fault<0>([] {
+        issue<0, 0, 0>(physical_limit, txtst::URAM_BASE + 224, txtst::URAM_BASE + 800);
+    });
     txtst::dma_u2d_bytes(960, txtst::OUT_DDR, txtst::URAM_BASE + 0);
     txtst::wait_lsu();
     txtst::invalidate_ddr(txtst::OUT_DDR, 960);
