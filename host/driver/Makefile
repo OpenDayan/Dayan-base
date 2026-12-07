@@ -206,7 +206,7 @@ check: all layer-check runtime-export-check $(BUILD)/tests/hal_test \
 	$(BUILD)/tests/profile_parallel_test
 	$(BUILD)/tests/inprocess_test
 
-$(BUILD)/tests/consecutive_launches: runtime/tests/consecutive_launches.c \
+$(BUILD)/tests/consecutive_launches: ../../host_tests/consecutive_launches.c \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
