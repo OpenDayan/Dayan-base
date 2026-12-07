@@ -208,7 +208,7 @@ check: all layer-check runtime-export-check $(BUILD)/tests/hal_test \
 	$(BUILD)/tests/profile_parallel_test
 	$(BUILD)/tests/inprocess_test
 
-$(BUILD)/tests/dayan_emu_kernel.o: runtime/tests/dayan_emu_kernel.c
+$(BUILD)/tests/dayan_emu_kernel.o: ../../host_tests/dayan_emu_kernel.c
 	@mkdir -p $(dir $@)
 	$(CLANG) --target=riscv64-unknown-elf \
 		-march=rv64imaf_zicsr_zifencei -mabi=lp64 -mcmodel=medany \
@@ -218,14 +218,14 @@ $(BUILD)/tests/dayan_emu_kernel.o: runtime/tests/dayan_emu_kernel.c
 		-Xclang -target-feature -Xclang +txlsu \
 		-I$(ROOT)/device/include/api -c $< -o $@
 
-$(BUILD)/tests/dayan_emu_smoke: runtime/tests/dayan_emu_smoke.c \
+$(BUILD)/tests/dayan_emu_smoke: ../../host_tests/dayan_emu_smoke.c \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) \
 		$(HAL_DATA_OBJECTS) \
 		$(SERVICE_OBJECTS) $(SERVER_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
-$(BUILD)/tests/consecutive_launches: runtime/tests/consecutive_launches.c \
+$(BUILD)/tests/consecutive_launches: ../../host_tests/consecutive_launches.c \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
