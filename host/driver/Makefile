@@ -22,6 +22,7 @@ NM ?= nm
 
 ROOT := ../..
 BUILD := $(ROOT)/build/host/driver
+DAYAN_RUNTIME_ABI := 0
 
 CFLAGS ?= -O2 -g -std=c11 -Wall -Wextra -Werror -fPIC
 CXXFLAGS ?= -O2 -g -std=c++17 -Wall -Wextra -Werror -fPIC
@@ -59,12 +60,14 @@ HAL_LIB := $(BUILD)/libDayanHal.a
 SERVICE_LIB := $(BUILD)/libDayanService.a
 RUNTIME_STATIC := $(BUILD)/libDayanRuntime.a
 RUNTIME_SHARED := $(BUILD)/libDayanRuntime.so
+RUNTIME_SONAME := libDayanRuntime.so.$(DAYAN_RUNTIME_ABI)
+RUNTIME_SHARED_ABI := $(BUILD)/$(RUNTIME_SONAME)
 RUNTIME_EXPORT_MAP := runtime/exports.map
 COMPAT_LIB := $(BUILD)/libnpu_runtime.a
 SERVER_BIN := $(BUILD)/dayan_server
 
 .PHONY: all check clean dayan_emu-smoke dayan_emu-smoke-bin \
-	consecutive-launch-test-bin layer-check runtime-export-check
+	consecutive-launch-test-bin layer-check runtime-export-check force-runtime-links
 
 all: $(HAL_LIB) $(SERVICE_LIB) $(RUNTIME_STATIC) $(RUNTIME_SHARED) \
 	$(COMPAT_LIB) $(SERVER_BIN)
@@ -89,13 +92,17 @@ $(COMPAT_LIB): $(RUNTIME_STATIC)
 	@mkdir -p $(dir $@)
 	cp $< $@
 
-$(RUNTIME_SHARED): $(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) \
-		$(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS) $(RUNTIME_EXPORT_MAP)
+$(RUNTIME_SHARED_ABI): $(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) \
+		$(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS) $(RUNTIME_EXPORT_MAP) Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -shared -pthread -Wl,-soname,libDayanRuntime.so \
-		-Wl,--version-script,$(RUNTIME_EXPORT_MAP) -o $@ \
+	$(CC) -shared -pthread -Wl,-soname,$(RUNTIME_SONAME) \
+		-Wl,--version-script,$(RUNTIME_EXPORT_MAP) -o $@.tmp \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) \
 		$(RUNTIME_OBJECTS)
+	mv -f "$@.tmp" "$@"
+
+$(RUNTIME_SHARED): $(RUNTIME_SHARED_ABI) force-runtime-links
+	@test "$$(readlink "$@")" = "$(notdir $<)" || ln -sfn "$(notdir $<)" "$@"
 
 $(SERVER_BIN): $(BUILD)/server/main.o $(PROTOCOL_OBJECT) \
 		$(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) $(SERVICE_OBJECTS) \
