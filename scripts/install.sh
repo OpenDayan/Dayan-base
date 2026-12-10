@@ -47,10 +47,19 @@ for destination in "$bindir" "$includedir" "$libdir" "$datadir" \
     esac
 done
 
+driver_build="$root/build/host/driver"
+runtime_link=libDayanRuntime.so
+if ! runtime_soname=$(readlink "$driver_build/$runtime_link") ||
+        ! [[ $runtime_soname =~ ^libDayanRuntime\.so\.[0-9]+$ ]] ||
+        [[ -L "$driver_build/$runtime_soname" ]]; then
+    echo "install-dayan: error: build the versioned Dayan Runtime before installing" >&2
+    exit 2
+fi
+
 required=(
     "$root/build/host/dyperf/dyperf"
     "$root/build/host/driver/libDayanRuntime.a"
-    "$root/build/host/driver/libDayanRuntime.so"
+    "$driver_build/$runtime_soname"
     "$root/build/host/driver/libnpu_runtime.a"
     "$root/build/host/driver/libDayanHal.a"
     "$root/build/host/driver/libDayanService.a"
@@ -88,10 +97,13 @@ documentation_target="$destdir$datadir/doc/dayan"
     "$root/build/host/driver/libnpu_runtime.a" \
     "$root/build/host/driver/libDayanHal.a" \
     "$root/build/host/driver/libDayanService.a" "$library_target/"
-"$install_tool" -m 0755 "$root/build/host/driver/libDayanRuntime.so" \
-    "$library_target/"
-"$install_tool" -m 0644 "$root/host/driver/dayan-runtime.pc" \
-    "$pkgconfig_target/"
+"$install_tool" -m 0644 "$driver_build/$runtime_soname" "$library_target/"
+ln -sfn "$runtime_soname" "$library_target/$runtime_link"
+{
+    printf 'prefix=%s\nexec_prefix=${prefix}\nlibdir=%s\nincludedir=%s\n\n' \
+        "$prefix" "$libdir" "$includedir"
+    cat "$root/host/driver/dayan-runtime.pc.in"
+} > "$pkgconfig_target/dayan-runtime.pc"
 "$install_tool" -m 0644 "$root/host/include/"*.h "$host_include_target/"
 
 "$install_tool" -m 0644 "$root/device/include/api/"*.h \

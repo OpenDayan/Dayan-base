@@ -174,6 +174,10 @@ make install PREFIX=/usr DESTDIR="$PWD/package-root"
 | Device 公共头文件及固件资源 | `/usr/local/lib/dayan/` |
 | BL1、公开 API ELF 和固件二进制 | `/usr/local/lib/dayan/firmware/` |
 
+动态库的文件名与 SONAME 均为 `libDayanRuntime.so.<ABI>`。例如，ABI 版本为 0 时，链接用的
+`libDayanRuntime.so` 符号链接指向 `libDayanRuntime.so.0`。只有发生不兼容的 ABI 变更时才更新
+`DAYAN_RUNTIME_ABI`。
+
 Device 的 `stdio.h`、`stdlib.h` 等 freestanding 头文件不会放进系统
 `/usr/local/include`，避免覆盖 Host libc；外部编译器应从私有 SDK 目录引用这些头文件。
 `DESTDIR` 只用于发行包暂存。外部 dycc 使用自身安装的编译器资源；demo 构建会
