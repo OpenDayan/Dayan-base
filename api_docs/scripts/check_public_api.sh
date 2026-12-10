@@ -71,7 +71,7 @@ check_pattern api_docs/chapters/02_service.tex \
 check_pattern api_docs/chapters/03_runtime.tex \
     '\b(?:NPU|DAYAN)_[A-Z][A-Z0-9_]+\b' \
     host/include/npu_runtime.h host/include/npu_package.h \
-    host/include/dayan_kernel.h host/dycc/include/dayan_compiler.h
+    host/include/dayan_kernel.h
 check_pattern api_docs/chapters/03_runtime.tex \
     '\b(?:npu|dayan)_[a-z0-9_]+_t\b|\bNPUTaskDim3\b|\bNPULaunchConfig\b' \
     host/include/npu_runtime.h host/include/npu_package.h \

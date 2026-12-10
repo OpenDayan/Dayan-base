@@ -15,10 +15,8 @@ A 数据同时依赖行号和 K 索引，多行用例不会因 A 各行相同而
 直接发射（资源块已声明 mat_tcsr_count，无需样例的 worker 线程）；逐 64B 分块
 DMA 语义与样例一致。C slab 保留哨兵播种，存在的 padding 纳入完整物理输出对拍。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_stride_queue_test
-cd sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/MAT/mat_mm_stride_queue_test
 ```

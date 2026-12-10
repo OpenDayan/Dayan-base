@@ -37,8 +37,4 @@
 
 ```sh
 make -C release/dayan-base/device_tests VEC/vec_cvt_bf16_stride_dep_test
-cd release/sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/VEC/vec_cvt_bf16_stride_dep_test
 ```
-
-QEMU 侧通过后生成 `sim/sim/ref/<name>/` 参考 artifact，供 RTL 对拍。

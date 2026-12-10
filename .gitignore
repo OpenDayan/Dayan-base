@@ -10,3 +10,6 @@ core.*
 !device_tests/**/*.json
 __pycache__/
 docs
+# BootROM build configuration stamps
+/device/bl0/.toolchain*
+/device/bl0-noruntime/.toolchain*

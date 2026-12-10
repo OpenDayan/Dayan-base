@@ -29,14 +29,12 @@ S8/S8（DataType=0x8208），MAT group 0；维度寄存器写实际值减 1。
 - 全部 32 项 TCSR 显式初始化；swizzle 关闭，非 MX scale 步长为零，不声明对应功能覆盖。
 - 编译期检查输出大小、对齐及包含 DMA 尾块的 slab 容量；修改 shape 时须同步 meta.json。
 
-## 构建运行
+## 构建
 
 从 `release/` 目录执行：
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_conv2d_stride2_test
-cd sim
-python3 tools/dayan_emu_runner.py ../dayan-base/device_tests/MAT/mat_conv2d_stride2_test
 ```
 
 参考模型通过不代表 RTL 已通过；非零 padding、尾通道和非常量寻址错误应保留暴露，不能通过弱化数据或对拍范围绕过。

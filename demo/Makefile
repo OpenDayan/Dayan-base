@@ -14,15 +14,17 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
+include ../toolchain.mk
+
 ROOT := ..
-CPPFLAGS += -I$(CURDIR)
+CPPFLAGS += -I$(CURDIR) -I$(abspath $(ROOT)/host/include) \
+	-Xdevice -I$(abspath $(ROOT)/device/include/api)
 BUILD ?= $(ROOT)/build/demo
-DYCC := $(ROOT)/host/dycc/dycc
-DYCC_BIN := $(ROOT)/build/host/dycc/dycc-bin
 RUNTIME_LIB := $(ROOT)/build/host/driver/libDayanRuntime.a
 DAYAN_API_HEADERS := $(wildcard $(ROOT)/device/include/api/*.h) \
 	$(ROOT)/host/include/npu_runtime.h uram_config.h
 DEVICE_ISA_CHECK := ./check_device_isa.sh
+CONFIG_STAMP := $(BUILD)/.toolchain
 
 # One source per executable, without variant-specific compiler flags.
 SIMPLE_DEMOS := print_demo add_fp32_macro add_fp32_vec online_softmax colwise_softmax \
@@ -40,7 +42,7 @@ FLASH_ATTENTION_TIMED_TARGETS := $(BUILD)/flash_attention_tgmt_resource_timed_4c
 GDN_TARGETS := $(BUILD)/gdn_tgmt $(BUILD)/gdn_sw_vec_tgmt $(BUILD)/gdn_sw
 TARGETS := $(SIMPLE_TARGETS) $(FLASH_ATTENTION_TARGETS) $(GDN_TARGETS)
 
-.PHONY: all list check clean toolchain
+.PHONY: all list check clean runtime
 .DELETE_ON_ERROR:
 
 all: $(TARGETS)
@@ -48,37 +50,36 @@ all: $(TARGETS)
 list:
 	@printf '%s\n' $(notdir $(TARGETS))
 
-toolchain:
-	$(MAKE) -C $(ROOT) host-driver dycc
+runtime:
+	$(MAKE) -C $(ROOT) host-driver
 
-$(DYCC_BIN) $(RUNTIME_LIB): | toolchain
+$(RUNTIME_LIB): | runtime
 
-$(SIMPLE_TARGETS): $(BUILD)/%: %.cpp $(DAYAN_API_HEADERS) $(DEVICE_ISA_CHECK) \
-		$(DYCC_BIN) $(RUNTIME_LIB) | toolchain
+# Source and variant flags are the only differences between demo builds.
+$(SIMPLE_TARGETS): $(BUILD)/%: %.cpp
+$(SIMPLE_TARGETS): DEMO_SOURCE = $(notdir $@).cpp
+$(FLASH_ATTENTION_TARGETS): flash_attention.cpp
+$(FLASH_ATTENTION_TARGETS): DEMO_SOURCE = flash_attention.cpp
+$(GDN_TARGETS): gdn.cpp gdn_chunk.h
+$(GDN_TARGETS): DEMO_SOURCE = gdn.cpp
+
+$(FLASH_ATTENTION_TARGETS): DEMO_FLAGS = \
+	-DFLASH_ATTENTION_BARRIER_ONLY=$(if $(filter %/flash_attention_tgmt_barrier %/flash_attention_tgmt_shared_4c,$@),1,0) \
+	-DFLASH_ATTENTION_SHARED_KV=$(if $(filter %/flash_attention_tgmt_shared_4c,$@),1,0) \
+	-DFLASH_ATTENTION_RESOURCE_4C=$(if $(filter %/flash_attention_tgmt_resource_4c %/flash_attention_tgmt_resource_timed_4c %/flash_attention_tgmt_resource_opt_4c,$@),1,0) \
+	-DFLASH_ATTENTION_TIMING=$(if $(filter $(FLASH_ATTENTION_TIMED_TARGETS),$@),1,0) \
+	-DFLASH_ATTENTION_OPT=$(if $(filter %/flash_attention_tgmt_resource_opt_4c,$@),1,0)
+$(GDN_TARGETS): DEMO_FLAGS = \
+	-DGDN_SOFTWARE_PIPELINE=$(if $(filter %/gdn_tgmt,$@),0,1) \
+	-DGDN_VEC_TGMT=$(if $(filter %/gdn_sw,$@),0,1)
+
+$(TARGETS): $(CONFIG_STAMP) $(DAYAN_API_HEADERS) $(DEVICE_ISA_CHECK) $(RUNTIME_LIB) | runtime
 	@mkdir -p $(dir $@)
-	$(DYCC) $(CPPFLAGS) --save-temps=$@-temps -O2 -Wall -Wextra -Werror $< -o $@
-	bash $(DEVICE_ISA_CHECK) $@-temps/$*.cpp.dycc.device.o
-
-$(FLASH_ATTENTION_TARGETS): flash_attention.cpp $(DAYAN_API_HEADERS) \
-		$(DEVICE_ISA_CHECK) $(DYCC_BIN) $(RUNTIME_LIB) | toolchain
-	@mkdir -p $(dir $@)
-	$(DYCC) $(CPPFLAGS) --save-temps=$@-temps \
-		-DFLASH_ATTENTION_BARRIER_ONLY=$(if $(filter %/flash_attention_tgmt_barrier %/flash_attention_tgmt_shared_4c,$@),1,0) \
-		-DFLASH_ATTENTION_SHARED_KV=$(if $(filter %/flash_attention_tgmt_shared_4c,$@),1,0) \
-		-DFLASH_ATTENTION_RESOURCE_4C=$(if $(filter %/flash_attention_tgmt_resource_4c %/flash_attention_tgmt_resource_timed_4c %/flash_attention_tgmt_resource_opt_4c,$@),1,0) \
-		-DFLASH_ATTENTION_TIMING=$(if $(filter $(FLASH_ATTENTION_TIMED_TARGETS),$@),1,0) \
-		-DFLASH_ATTENTION_OPT=$(if $(filter %/flash_attention_tgmt_resource_opt_4c,$@),1,0) \
-		-O2 -Wall -Wextra -Werror $< -o $@
-	bash $(DEVICE_ISA_CHECK) $@-temps/flash_attention.cpp.dycc.device.o
-
-$(GDN_TARGETS): gdn.cpp gdn_chunk.h $(DAYAN_API_HEADERS) $(DEVICE_ISA_CHECK) \
-		$(DYCC_BIN) $(RUNTIME_LIB) | toolchain
-	@mkdir -p $(dir $@)
-	$(DYCC) $(CPPFLAGS) --save-temps=$@-temps \
-		-DGDN_SOFTWARE_PIPELINE=$(if $(filter %/gdn_tgmt,$@),0,1) \
-		-DGDN_VEC_TGMT=$(if $(filter %/gdn_sw,$@),0,1) \
-		-O2 -Wall -Wextra -Werror $< -o $@
-	bash $(DEVICE_ISA_CHECK) $@-temps/gdn.cpp.dycc.device.o
+	DYCC_RUNTIME_LIBRARY=$(abspath $(RUNTIME_LIB)) $(DYCC) \
+		--host-cxx $(HOST_CXX) --device-cxx $(DEVICE_CXX) \
+		$(CPPFLAGS) $(DEMO_FLAGS) --save-temps=$@-temps \
+		-O2 -Wall -Wextra -Werror $(DEMO_SOURCE) -o $@
+	OBJDUMP=$(DEVICE_OBJDUMP) bash $(DEVICE_ISA_CHECK) $@-temps/$(DEMO_SOURCE).dycc.device.o
 
 # Host-only smoke checks; --help exits before opening a device connection.
 check: all
@@ -87,3 +88,11 @@ check: all
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: FORCE
+$(CONFIG_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@printf '%s\n' '$(DYCC)' '$(HOST_CXX)' '$(DEVICE_CXX)' \
+		'$(DEVICE_OBJDUMP)' '$(CPPFLAGS)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv -f $@.tmp $@; fi
+FORCE:

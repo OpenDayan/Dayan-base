@@ -19,7 +19,7 @@ BF16 单 MM（dtype=0x02 legacy）：M=3/N=16/K=16，stride 32/32/96，有效 A/
 有效 A/B 均为 BF16 1.0（0x3f80），有效输出应为 16.0。
 原有输入 padding、输出哨兵、形状和指令时序不变，不缩小 meta.json 对拍范围。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_bf16_shape_test

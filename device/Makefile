@@ -14,11 +14,7 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
-CLANG       ?= clang
-CLANGXX     ?= clang++
-OBJCOPY     ?= llvm-objcopy
-OBJDUMP     ?= llvm-objdump
-LLVM_AR     ?= llvm-ar
+include ../toolchain.mk
 
 ROOT        := ..
 BUILD       ?= $(ROOT)/build/device
@@ -91,7 +87,7 @@ CFLAGS := --target=riscv64-unknown-elf -march=$(ARCH) -mabi=$(ABI) \
           -ffunction-sections -fdata-sections \
           -Wall -Wextra -Werror
 LDFLAGS := --target=riscv64-unknown-elf -march=$(ARCH) -mabi=$(ABI) \
-           -mcmodel=medany -mno-relax -nostdlib -static -fuse-ld=lld \
+           -mcmodel=medany -mno-relax -nostdlib -static -fuse-ld=$(DEVICE_LD) \
            -Wl,-T,linker.ld,-Map,$(MAP),--build-id=none \
            -Wl,--defsym=CONFIG_HART_COUNT=$(HARTS) \
            -Wl,--defsym=CONFIG_CPU_LOCAL_SIZE=$(CPU_LOCAL_SIZE) \
@@ -128,37 +124,38 @@ libnpu-os.a: $(LIB)
 $(LIB): $(OBJECTS) $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
 	rm -f $@
-	$(LLVM_AR) rcs $@ $(OBJECTS)
+	$(DEVICE_AR) rcs $@ $(OBJECTS)
 
 bl0:
 	$(MAKE) -C bl0 all
 
 $(ELF): $(OBJECTS) linker.ld $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CLANG) $(LDFLAGS) $(OBJECTS) -o $@
+	$(DEVICE_CC) $(LDFLAGS) $(OBJECTS) -o $@
 
 $(API_ELF): $(ELF) $(API_SYMBOLS)
-	$(OBJCOPY) --strip-debug --strip-unneeded \
+	$(DEVICE_OBJCOPY) --strip-debug --strip-unneeded \
 		--keep-symbols=$(API_SYMBOLS) $< $@
 
 $(BIN): $(ELF)
-	$(OBJCOPY) -O binary $< $@
+	$(DEVICE_OBJCOPY) -O binary $< $@
 
 $(DUMP): $(ELF)
-	$(OBJDUMP) --section-headers --disassemble --source $< > $@
+	$(DEVICE_OBJDUMP) --section-headers --disassemble --source $< > $@
 
 $(BUILD)/%.o: %.c $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CLANG) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(DEVICE_CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD)/%.o: %.S $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CLANG) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(DEVICE_CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(CONFIG_STAMP): FORCE
 	@mkdir -p $(dir $@)
-	@printf '%s\n' '$(CLANG)' '$(CLANGXX)' '$(CPPFLAGS)' '$(CFLAGS)' \
-		'$(LDFLAGS)' '$(DAYAN_ISA_FLAGS)' '$(OBJECTS)' > $@.tmp
+	@printf '%s\n' '$(DEVICE_CC)' '$(DEVICE_CXX)' '$(CPPFLAGS)' '$(CFLAGS)' \
+		'$(LDFLAGS)' '$(DAYAN_ISA_FLAGS)' '$(OBJECTS)' \
+		'$(DEVICE_AR)' '$(DEVICE_OBJCOPY)' '$(DEVICE_OBJDUMP)' > $@.tmp
 	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv -f $@.tmp $@; fi
 
 FORCE:

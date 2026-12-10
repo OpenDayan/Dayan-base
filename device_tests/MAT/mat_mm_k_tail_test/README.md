@@ -18,10 +18,8 @@ DMA 语义与样例一致。C slab 保留哨兵播种，存在的 padding 纳入
 有效 A1/A2/B1/B2 均为 1，MM/MMA 的有效输出应为 33/66。
 原有输入 padding、输出哨兵、形状和指令时序不变，不缩小 meta.json 对拍范围。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_k_tail_test
-cd sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/MAT/mat_mm_k_tail_test
 ```

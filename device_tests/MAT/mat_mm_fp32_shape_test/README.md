@@ -27,7 +27,7 @@ FP32 存储 / TF32 pair（dtype=0x8410）单 MM：M=4/N=12/K=17，K 尾部 + 有
 有效 A/B 均为 FP32 容器中的 1.0（0x3f800000），有效输出应为 17.0；仍需模型支持 TF32。
 原有输入 padding、输出哨兵、形状和指令时序不变，不缩小 meta.json 对拍范围。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_fp32_shape_test

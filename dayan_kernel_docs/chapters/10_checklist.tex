@@ -49,7 +49,7 @@ llvm-readelf --file-header --relocations operator.cpp.dycc.device.o
 llvm-nm --undefined-only operator.cpp.dycc.device.o
 \end{dayancode}
 
-\code{make check} 验证固件 ABI、公开符号、Host Runtime、dycc 和 QEMU Device 回归；
+\code{make check} 验证 Host Runtime、公开符号、dyperf 和 demo 的 Host 行为；
 \code{make docs-check} 构建本手册并核对公开符号是否有对应条目。
 
 \end{document}

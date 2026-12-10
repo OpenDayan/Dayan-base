@@ -10,9 +10,8 @@
 host 填数 / oracle 原样移植到设备侧（float 按位比较）；CONTROL 约定 (0,0,N,N,N)；
 发指令前轮询队列容量。详见 main.cpp 头注释。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests VEC/vec_cmp_mux_add_dep_test
-cd dayan-base/sim && python3 tools/dayan_emu_runner.py ../dayan-base/device_tests/VEC/vec_cmp_mux_add_dep_test
 ```

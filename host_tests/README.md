@@ -1,7 +1,8 @@
 # Dayan Host Runtime regression suite
 
 `suite.cc` defines the case names, arguments, selection and result checks.
-The operator cases compile the sources in `demo/` with dycc. The
+The operator cases compile the sources in `demo/` with an externally installed
+`dycc` (from `PATH`, or `-DDYCC=/path/to/dycc`). The
 `dayan_emu_kernel.c` device object supplies `sequence_kernel` for the
 multi-stream asynchronous launch cases and the device entries for
 `runtime_smoke`.
@@ -12,9 +13,14 @@ From the Dayan-Base root, use a Dayan-enabled Clang in `PATH` and build
 the standalone client.
 
 ```sh
-cmake -S host_tests -B build/host-tests
+HOST_CC=/opt/host/bin/clang HOST_CXX=/opt/host/bin/clang++ \
+  cmake -S host_tests -B build/host-tests -DDEVICE_CC=/opt/dayan/bin/clang
 cmake --build build/host-tests -j
 ```
+
+`DEVICE_CXX` and `DEVICE_OBJDUMP` default to tools beside Device Clang and can
+be overridden with CMake cache variables. Host CMake targets use
+`CMAKE_C_COMPILER`/`CMAKE_CXX_COMPILER`; standalone defaults use Host Clang.
 
 Start the cmodel with a single enabled core and wait for its Dayan Server
 socket to be ready.

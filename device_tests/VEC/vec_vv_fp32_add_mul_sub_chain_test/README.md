@@ -31,8 +31,4 @@
 ```sh
 cd <包含 dayan-base 与 sim 的检出目录>
 flock /tmp/dayan-build.lock make -C release/dayan-base/device_tests VEC/vec_vv_fp32_add_mul_sub_chain_test
-cd release/sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/VEC/vec_vv_fp32_add_mul_sub_chain_test
 ```
-
-QEMU 侧通过后生成 `sim/sim/ref/<name>/` 参考 artifact，供 RTL 对拍。

@@ -422,7 +422,7 @@ make -C host/driver
 
 `host/driver` 是 Host C 代码，默认由系统 `cc` 编译（可通过 `CC` 覆盖）。Device 固件与
 demo 需要支持 Dayan 自定义指令的 LLVM 工具链，配置方式见
-[`host/dycc/README.md`](../dycc/README.md)。Runtime 静态库更新后，静态链接它的
+[仓库构建说明](../../Readme.md#构建)。Runtime 静态库更新后，静态链接它的
 demo 和 llama 需要重新链接才能包含更新后的数据面实现。
 
 主要产物位于 `build/host/driver/`：
@@ -484,9 +484,6 @@ build/host/driver/dayan_server \
 make -C host/driver check
 ```
 
-在 Dayan-emu 仓库运行 `DAYAN_SIM_SMOKE=1 make sim` 可验证内嵌固件启动、Runtime 连接
-和算子加载。
-
 模拟器或硬件已经独立运行并暴露 XDMA 兼容设备文件时，从仓库根目录启动 Server：
 
 ```sh
@@ -505,13 +502,3 @@ Server 还会记录 Runtime control/data 连接的建立与断开，以及停止
 `RPC_PROC_KILL_ALL`，随后取消仍在等待的 Host RPC 并回收 scheduler 资源。HAL 会保存
 首个不可恢复的设备 I/O 错误；DMA endpoint 返回 `EIO`、`ENODEV`、`EBADF` 等
 错误时，Server 无需额外信号便会自动退出，并跳过已经不可能完成的 Device 侧清理。
-
-需要由脚本同时启动 Dayan-emu 与 `dayan_server` 时运行：
-
-```sh
-./run_dayan_emu_server.sh
-```
-
-默认 QEMU DRAM 和 HAL Normal memory 均为 4096 MiB。可用 `DAYAN_EMU_MEMORY_MIB`
-同时覆盖两者；BL1 的 `RAM_SIZE` 描述固件链接区域。还可用 `DAYAN_EMU_DIR`、
-`QEMU_DL_BIN`、`NPU_DEVICE_PREFIX` 和 `DAYAN_EMU_HARTS=1..4` 覆盖其余配置。

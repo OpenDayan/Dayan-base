@@ -14,7 +14,7 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
-CC ?= cc
+include ../../toolchain.mk
 
 ROOT := ../..
 BUILD := $(ROOT)/build/host/dyperf
@@ -22,6 +22,7 @@ TARGET := $(BUILD)/dyperf
 JSON_TEST := $(BUILD)/json_test
 PCU_TEST := $(BUILD)/pcu_test
 SOURCE := dyperf.c
+CONFIG_STAMP := $(BUILD)/.toolchain
 RUNTIME := $(ROOT)/build/host/driver/libDayanRuntime.a
 
 CPPFLAGS += -I$(ROOT)/host/include
@@ -36,19 +37,19 @@ $(RUNTIME):
 	$(MAKE) -C ../driver all
 
 $(TARGET): $(SOURCE) $(ROOT)/host/include/npu_runtime.h \
-		$(ROOT)/host/include/npu_pcu.h $(RUNTIME)
+		$(ROOT)/host/include/npu_pcu.h $(RUNTIME) $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
 
 $(JSON_TEST): tests/json_test.c $(SOURCE) \
-		$(ROOT)/host/include/npu_runtime.h $(ROOT)/host/include/npu_pcu.h $(RUNTIME)
+		$(ROOT)/host/include/npu_runtime.h $(ROOT)/host/include/npu_pcu.h $(RUNTIME) $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
 
 $(PCU_TEST): tests/pcu_test.c $(SOURCE) \
-		$(ROOT)/host/include/npu_runtime.h $(ROOT)/host/include/npu_pcu.h $(RUNTIME)
+		$(ROOT)/host/include/npu_runtime.h $(ROOT)/host/include/npu_pcu.h $(RUNTIME) $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) $< -o $@ $(LDLIBS)
 
 check: $(TARGET) $(JSON_TEST) $(PCU_TEST)
 	$(TARGET) --help >/dev/null
@@ -65,3 +66,10 @@ check: $(TARGET) $(JSON_TEST) $(PCU_TEST)
 
 clean:
 	rm -rf $(BUILD)
+
+.PHONY: FORCE
+$(CONFIG_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@printf '%s\n' '$(HOST_CC)' '$(CPPFLAGS)' '$(CFLAGS)' '$(LDLIBS)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv -f $@.tmp $@; fi
+FORCE:

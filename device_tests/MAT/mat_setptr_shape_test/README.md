@@ -11,9 +11,8 @@ S8 不消费 scale 数据，MM 结果仅作解码/调度哨兵，不声明 MX sc
 
 输出交由 meta.json 定义的 ref/dut 对拍，设备侧不做尾部自判断。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_setptr_shape_test
-cd sim && python3 tools/dayan_emu_runner.py ../dayan-base/device_tests/MAT/mat_setptr_shape_test
 ```

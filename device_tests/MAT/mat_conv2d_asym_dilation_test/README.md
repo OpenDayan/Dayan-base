@@ -19,7 +19,7 @@ mat_*_single_impl/host 逻辑内联展开），发射走 `instr_enc`（txenc）+
 有效输入和核均为 S8 1，每个输出为有效窗口位置数乘 8；越界输入仍按零处理。
 原有输入 padding、输出哨兵、形状和指令时序不变，不缩小 meta.json 对拍范围。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_conv2d_asym_dilation_test

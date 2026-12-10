@@ -4,9 +4,10 @@
 
 \section{工具链与构建环境}\label{sec:kernel-020}
 
-固件和算子使用 LLVM 的 RISC-V bare-metal target；dycc 本身在 Host 上运行，并链接
-Clang tooling 库。构建机需要 clang/clang++、lld、LLVM binutils、
-\code{llvm-config} 和 \code{libclang-cpp}。Device 回归使用 Dayan-emu 提供的模拟器。
+固件和算子使用支持 Dayan 扩展的 LLVM RISC-V bare-metal target。
+Host 与 Device 分别通过 \code{HOST_CC} 和 \code{DEVICE_CC} 选择 Clang，可使用不同安装。
+BL0 同样使用 Device Clang、LLD 和 LLVM binutils，不需要 RISC-V GNU 工具链。
+\code{dycc} 独立安装，默认从 PATH 查找，可用 \code{DYCC} 覆盖。
 
 \subsection{构建仓库}
 
@@ -14,18 +15,17 @@ Clang tooling 库。构建机需要 clang/clang++、lld、LLVM binutils、
 make
 \end{dayancode}
 
-顶层构建同时生成固件、Host Runtime 和 dycc。常用的单独目标为：
+顶层构建同时生成固件、Host Runtime、dyperf 和 demo。常用的单独目标为：
 
 \begin{dayancode}
-make dycc
+make demo
 make host-driver
 make device
 make docs
 \end{dayancode}
 
 产物位于 \code{build}：固件位于 \code{build/device}，Host Driver 位于
-\code{build/host/driver}，dycc 可执行文件位于 \code{build/host/dycc/dycc-bin}。
-源码树中的 \code{host/dycc/dycc} 是调用该二进制的 launcher。
+\code{build/host/driver}，demo 位于 \code{build/demo}。
 
 \subsection{Device 编译约定}\label{sec:kernel-026}
 
@@ -68,18 +68,17 @@ make install PREFIX=/usr DESTDIR="$PWD/package-root"
 
 \begin{dayantable}{安装目录}{tab:kernel-021}{X[44,l] X[56,l]}
   路径 & 内容 \\
-  \code{PREFIX/bin/dycc} & Host compiler driver。 \\
   \code{PREFIX/include} & Host Runtime 与 kernel launch 头文件。 \\
   \code{PREFIX/lib} & \code{libDayanRuntime.a/.so}、兼容归档和 pkg-config 文件。 \\
   \code{PREFIX/lib/dayan/include/api} & Device 公共头文件。 \\
-  \code{PREFIX/lib/dayan/host} & dycc 使用的 Host 头文件和编译器属性头。 \\
+  \code{PREFIX/lib/dayan/host} & dycc 使用的 Host 头文件。 \\
   \code{PREFIX/lib/dayan/firmware} & 固件 ELF、API ELF 和 binary。 \\
   \code{PREFIX/share/doc/dayan} & 随 SDK 安装的说明文档。 \\
 \end{dayantable}
 
 Device 的 \code{stdio.h}、\code{stdlib.h} 等头文件位于私有 SDK，不会覆盖 Host
-系统头文件。安装后的 dycc 从自身路径查找 \code{lib/dayan}；非标准布局可用
-\code{--dayan-root} 或 \code{DAYAN_ROOT} 指定。
+系统头文件。外部 dycc 使用自身安装的编译器资源；demo 构建显式加入本仓库
+公开头文件，并通过 \code{DYCC_RUNTIME_LIBRARY} 链接本仓库 Runtime。
 
 \subsection{使用 dycc}\label{sec:kernel-021}
 
@@ -127,13 +126,11 @@ dycc 对每个翻译单元执行四个阶段：
 \subsection{检查与编辑器配置}
 
 \begin{dayancode}
-make dycc-check
 make check
 \end{dayancode}
 
-\code{make check} 运行 Host Driver、dycc、dyperf 和 demo 检查。在 Dayan-emu 仓库中
-运行 \code{make device-tests} 可编译并执行 Device 用例。\code{DAYAN_SIM_SMOKE=1 make sim}
-验证模拟器启动与 Host 算子加载。
+\code{make check} 运行 Host Driver、dyperf 和 demo 的 Host 检查。
+\code{make device-tests} 只编译 Device 测试 ELF/BIN，运行由外部测试环境负责。
 
 仓库的 \code{.vscode/settings.json} 为 IntelliSense 提供空的
 \code{__host__}/\code{__device__}/\code{__kernel__} 宏和两侧 include path；这些

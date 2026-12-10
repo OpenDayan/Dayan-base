@@ -14,10 +14,7 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
-CC ?= cc
-CXX ?= c++
-AR ?= ar
-NM ?= nm
+include ../../toolchain.mk
 
 ROOT := ../..
 BUILD := $(ROOT)/build/host/driver
@@ -52,6 +49,8 @@ RUNTIME_OBJECTS := $(patsubst %.c,$(BUILD)/%.o,$(RUNTIME_SOURCES))
 ALL_OBJECTS := $(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) \
 	$(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS) $(SERVICE_OBJECTS) $(SERVER_OBJECTS) \
 	$(RUNTIME_OBJECTS)
+CONFIG_STAMP := $(BUILD)/.toolchain
+
 DEPS := $(ALL_OBJECTS:.o=.d) $(BUILD)/server/main.d
 
 HAL_LIB := $(BUILD)/libDayanHal.a
@@ -70,18 +69,18 @@ all: $(HAL_LIB) $(SERVICE_LIB) $(RUNTIME_STATIC) $(RUNTIME_SHARED) \
 $(HAL_LIB): $(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(RM) $@
-	$(AR) rcs $@ $^
+	$(HOST_AR) rcs $@ $^
 
 $(SERVICE_LIB): $(PROTOCOL_OBJECT) $(SERVICE_OBJECTS) $(SERVER_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(RM) $@
-	$(AR) rcs $@ $^
+	$(HOST_AR) rcs $@ $^
 
 $(RUNTIME_STATIC): $(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) \
 		$(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
 	$(RM) $@
-	$(AR) rcs $@ $^
+	$(HOST_AR) rcs $@ $^
 
 $(COMPAT_LIB): $(RUNTIME_STATIC)
 	@mkdir -p $(dir $@)
@@ -90,7 +89,7 @@ $(COMPAT_LIB): $(RUNTIME_STATIC)
 $(RUNTIME_SHARED): $(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) \
 		$(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS) $(RUNTIME_EXPORT_MAP)
 	@mkdir -p $(dir $@)
-	$(CC) -shared -pthread -Wl,-soname,libDayanRuntime.so \
+	$(HOST_CC) -shared -pthread -Wl,-soname,libDayanRuntime.so \
 		-Wl,--version-script,$(RUNTIME_EXPORT_MAP) -o $@ \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) \
 		$(RUNTIME_OBJECTS)
@@ -99,35 +98,35 @@ $(SERVER_BIN): $(BUILD)/server/main.o $(PROTOCOL_OBJECT) \
 		$(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) $(SERVICE_OBJECTS) \
 		$(SERVER_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) -pthread -o $@ $^
+	$(HOST_CC) -pthread -o $@ $^
 
-$(BUILD)/%.o: %.c
+$(BUILD)/%.o: %.c $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread -MMD -MP -c $< -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread -MMD -MP -c $< -o $@
 
 $(BUILD)/tests/hal_test: hal/tests/hal_test.c $(HAL_IO_OBJECTS) \
 		$(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/soc_mmap_test: hal/tests/soc_mmap_test.c $(HAL_IO_OBJECTS) \
 		$(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/inprocess_test: hal/tests/inprocess_test.c $(HAL_IO_OBJECTS) \
 		$(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/package_test: runtime/tests/package_test.c \
 		$(BUILD)/runtime/package.o $(BUILD)/server/package.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/pcu_test: hal/tests/pcu_test.c $(BUILD)/hal/pcu.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) $^ -o $@
 
 # The MMU tests link the real page-table code (hal/mmu_pt.c) against a fake
 # HAL rather than the HAL proper, so tables, registers and allocations can be
@@ -138,39 +137,39 @@ MMU_FAKE_HAL := hal/tests/mmu_fake_hal.c
 $(BUILD)/tests/mmu_pt_test: hal/tests/mmu_pt_test.c $(MMU_FAKE_HAL) \
 		$(BUILD)/hal/mmu_pt.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -Ihal/tests $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) -Ihal/tests $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/mmu_test: server/tests/mmu_test.c $(MMU_FAKE_HAL) \
 		$(BUILD)/server/mmu.o $(BUILD)/hal/mmu_pt.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) -Ihal/tests $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) -Ihal/tests $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/kernel_cache_test: server/tests/kernel_cache_test.c $(BUILD)/server/kernel.o $(BUILD)/server/parallel.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/profile_parallel_test: server/tests/profile_parallel_test.c $(BUILD)/server/profile.o $(BUILD)/server/parallel.o
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 $(BUILD)/tests/socket_test: runtime/tests/socket_test.c $(PROTOCOL_OBJECT) \
 		$(HAL_IO_OBJECTS) $(HAL_CONTROL_OBJECTS) $(HAL_DATA_OBJECTS) \
 		$(SERVICE_OBJECTS) \
 		$(SERVER_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
-$(BUILD)/tests/public_headers.o: runtime/tests/public_headers.cpp
+$(BUILD)/tests/public_headers.o: runtime/tests/public_headers.cpp $(CONFIG_STAMP)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
+	$(HOST_CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 runtime-export-check: $(RUNTIME_SHARED)
-	@! $(NM) -D --defined-only $(RUNTIME_SHARED) | \
+	@! $(HOST_NM) -D --defined-only $(RUNTIME_SHARED) | \
 		awk 'NF >= 3 { name = $$3; sub(/@@.*/, "", name); print name }' | \
 		grep -E '^(dayan_|runtime_|npu_(hal|ipc)_)'
-	@$(NM) -D --defined-only $(RUNTIME_SHARED) | \
+	@$(HOST_NM) -D --defined-only $(RUNTIME_SHARED) | \
 		grep -Eq ' npu_runtime_open(@@[^ ]+)?$$'
-	@$(NM) -D --defined-only $(RUNTIME_SHARED) | \
+	@$(HOST_NM) -D --defined-only $(RUNTIME_SHARED) | \
 		grep -Eq ' npu_kernel_descriptor_launch(@@[^ ]+)?$$'
 
 layer-check: $(RUNTIME_STATIC)
@@ -186,7 +185,7 @@ layer-check: $(RUNTIME_STATIC)
 	@! rg -n '\bnpu_hal_(open|close|get_info|register_|irq_|boot_|memory_)' \
 		runtime --glob '!runtime/tests/**'
 	@! rg -n '\bdayan_[A-Za-z0-9_]+[[:space:]]*\(' $(ROOT)/host/include
-	@! $(NM) -u $(RUNTIME_STATIC) | \
+	@! $(HOST_NM) -u $(RUNTIME_STATIC) | \
 		grep -E ' (dayan_server_|npu_service_|npu_hal_(open|close|get_info|register_|irq_|boot_|memory_))'
 
 check: all layer-check runtime-export-check $(BUILD)/tests/hal_test \
@@ -209,7 +208,7 @@ check: all layer-check runtime-export-check $(BUILD)/tests/hal_test \
 $(BUILD)/tests/consecutive_launches: ../../host_tests/consecutive_launches.c \
 		$(PROTOCOL_OBJECT) $(HAL_IO_OBJECTS) $(HAL_DATA_OBJECTS) $(RUNTIME_OBJECTS)
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
+	$(HOST_CC) $(CPPFLAGS) $(CFLAGS) -pthread $^ -o $@
 
 consecutive-launch-test-bin: $(BUILD)/tests/consecutive_launches
 
@@ -217,3 +216,11 @@ clean:
 	rm -rf $(BUILD)
 
 -include $(DEPS)
+
+.PHONY: FORCE
+$(CONFIG_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@printf '%s\n' '$(HOST_CC)' '$(HOST_CXX)' '$(HOST_AR)' '$(HOST_NM)' \
+		'$(CPPFLAGS)' '$(CFLAGS)' '$(CXXFLAGS)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv -f $@.tmp $@; fi
+FORCE:

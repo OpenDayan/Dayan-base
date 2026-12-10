@@ -37,7 +37,7 @@ fresh coherent shared memory and the reservation's final word. The saved
 allocation address is internal bookkeeping, not a portable numerical result.
 The test's coherent `shared` storage is separate from the reserved data area.
 
-`exact` compares QEMU and RTL bytes. It does not independently evaluate the
+`exact` compares reference and RTL bytes. It does not independently evaluate the
 formulas above. The device test also checks its results internally.
 
 ## Completion protocol
@@ -57,18 +57,16 @@ The metadata selects these 64-bit words:
 The linker excludes the mailbox cache line from the test heap, leaving the
 1 GiB data reservation intact. The second descriptor flushes all three compared
 regions before returning; the platform hooks fence and flush the status words.
-Both QEMU and RTL check RESULT after observing DONE. A nonzero aggregate result
+The external runner checks RESULT after observing DONE. A nonzero aggregate result
 fails the run, even when the two backends produced identical output.
 
 `meta.json` configures `timeout.alive_cycles: 100000` and
 `timeout.done_cycles: 100000000` for RTL. These are independent clock-cycle
 budgets for the two waits (5 ms and 5 s with the current 50 ns clock).
-`timeout.qemu_seconds: 120` sets a separate wall-clock budget for each QEMU
-startup, ALIVE and DONE stage. Increase the DONE budget for longer tests;
-the QEMU runner also accepts `--timeout-s` as an override.
+Increase the DONE budget for longer tests.
 
 The boundary sentinel is written by `first`, before `second` checks the results;
 it must not be used as a suite completion flag. Printed output goes to the fixed
-4096-byte DRAM circular buffer described in `BAREMETAL.md`. QEMU and RTL program
+4096-byte DRAM circular buffer described in `BAREMETAL.md`. External program
 runners export the retained text as `device_console.log` in their artifact
 directories; no UART model or additional JSON configuration is required.

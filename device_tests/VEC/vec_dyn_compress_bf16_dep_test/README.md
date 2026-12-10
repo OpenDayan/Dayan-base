@@ -41,8 +41,4 @@ static compress/decompress 混排；立即数经 a0 传入）。样例 Convert �
 
 ```sh
 make -C release/dayan-base/device_tests VEC/vec_dyn_compress_bf16_dep_test
-cd release/sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/VEC/vec_dyn_compress_bf16_dep_test
 ```
-
-QEMU 侧通过后生成 `sim/sim/ref/<name>/` 参考 artifact，供 RTL 对拍。

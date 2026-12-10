@@ -1,10 +1,10 @@
 # Dayan-base
 
 Dayan-base 是 Dayan 的基础软件栈，提供 Device 侧的启动固件、协作式操作系统和
-Device API，以及 Host 侧的编译工具、运行时与用户态驱动，支撑算子的编译、加载和执行。
+Device API，以及 Host 侧的运行时、分析工具与用户态驱动，支撑算子的编译、加载和执行。
 
 源码按运行位置组织：`device/` 包含 BL0/BL1、Dayan OS、Device API 和 Device
-测试；`host/` 包含 dycc、Runtime、Service 与 HAL；`demo/` 保存同时使用 Host 和
+测试；`host/` 包含 Runtime、Service 与 HAL；`demo/` 保存同时使用 Host 和
 Device 代码的算子示例。顶层 Makefile 只负责调度这些子项目。
 
 ## 启动流程
@@ -66,20 +66,77 @@ slot 数组，按线程索引访问；不能把多个线程的独立状态合并
 
 ## 构建
 
-需要本机 `clang`、`ld.lld` 和 LLVM binutils：
+构建需要 GNU Make、Host Clang 和支持 Dayan 扩展的 Device Clang。Host 侧使用
+`llvm-ar`、`llvm-nm`；Device 侧使用 LLD、`llvm-ar`、`llvm-objcopy`、
+`llvm-objdump`。BL0、BL1 和裸机测试统一使用 Device 工具链，不再需要 RISC-V GNU
+工具链或 QEMU，也不需要 `llvm-config`、Clang/LLVM 开发库。
+
+demo 通过独立安装的 `dycc` 编译。本仓库不生成、测试或安装 dycc；默认直接使用
+`PATH` 中的 `dycc`。
+
+### 默认构建
+
+当 `PATH` 中的 `clang` 支持 Dayan 扩展，且外部 dycc 已安装时：
 
 ```sh
-make
+make -j
+```
+
+默认生成 Device 固件与 BL0、Host Runtime/HAL/Service 库、`dayan_server`、
+`dyperf` 和全部 demo。产物分别位于 `build/device/`、`device/bl0/`、
+`build/host/driver/`、`build/host/dyperf/` 和 `build/demo/`。
+
+### 分别指定 Host 与 Device 工具链
+
+两侧可以使用不同的 Clang。变量可在命令行指定，也可通过环境变量设置：
+
+```sh
+export HOST_CC=/opt/host/bin/clang
+export DEVICE_CC=/opt/dayan/bin/clang
+make -j
 make check
 ```
 
-`make check` 运行 Host Driver、dycc、dyperf 和 demo 检查。`make device-tests` 编译裸机测试
-ELF。在 Dayan-emu 仓库运行 `make device-tests` 可编译并执行这些用例，QEMU 由 Dayan-emu
-提供。Host 与 Device 的启动和算子加载可用 Dayan-emu 的 `DAYAN_SIM_SMOKE=1 make sim` 验证。
+工具选择集中在 [`toolchain.mk`](toolchain.mk)：
 
-默认目标为 `rv64imaf_zicsr_zifencei` / `lp64`，使用标准 RV64 `lp64` 调用约定，
+| 变量 | 默认值或选择方式 |
+| --- | --- |
+| `HOST_CC`、`DEVICE_CC` | `clang`，从 `PATH` 查找 |
+| `HOST_CXX`、`DEVICE_CXX` | 对应 Clang 实际可执行文件目录中的 `clang++` |
+| `HOST_AR`、`HOST_NM` | Host Clang 同目录的 `llvm-ar`、`llvm-nm` |
+| `DEVICE_AR`、`DEVICE_OBJCOPY`、`DEVICE_OBJDUMP` | Device Clang 同目录的 LLVM 工具 |
+| `DEVICE_LD` | Device Clang 同目录的 `ld.lld` |
+| `DYCC` | `dycc`，从 `PATH` 查找 |
+
+所有变量均可单独覆盖，也适用于 `make -C device`、`make -C device/bl0`、
+`make -C host/driver` 和 `make -C demo` 等独立构建。demo 会将
+`HOST_CXX`、`DEVICE_CXX` 传给外部 dycc，并链接本仓库生成的 Runtime。
+需要指定其他 dycc 时：
+
+```sh
+make demo DYCC=/opt/dayan/bin/dycc
+```
+
+### 单独构建与检查
+
+```sh
+make device host-driver dyperf       # 固件与 Host 组件，无需 dycc
+make demo                           # 使用外部 dycc 构建全部 demo
+make device-tests                   # 编译全部裸机测试 ELF/BIN
+make -C device_tests smoke_test      # 只编译 smoke_test
+make check                          # Host Driver、dyperf 和 demo 的 Host 检查
+make clean
+```
+
+`make check` 包含 demo 构建，需要外部 dycc。上述命令不启动模拟器；裸机测试
+镜像和 demo 的设备端执行由外部测试环境负责。CMake Host 回归套件的构建与接入方式见
+[`host_tests/README.md`](host_tests/README.md)。
+
+### Device ABI 与固件产物
+
+BL1 和裸机测试的默认目标为 `rv64imaf_zicsr_zifencei_zacas` / `lp64`，使用标准 RV64 `lp64` 调用约定，
 同时允许编译器在函数内部使用 F 指令。`zicsr` 和 `zifencei` 是裸机启动所需的系统
-扩展。固件输出位于 `build/device/`：
+扩展，`zacas` 提供原子比较交换。固件输出位于 `build/device/`。
 
 `gp` 专用于全局寄存器变量 `shared`，表示当前 proc 的 Host coherent allocation
 基址；它不再承担 RISC-V small-data global pointer 的传统职责。BL1 在启动时将它
@@ -110,39 +167,37 @@ make install PREFIX=/usr DESTDIR="$PWD/package-root"
 
 | 内容 | 默认路径 |
 | --- | --- |
-| `dycc` driver | `/usr/local/bin/dycc` |
 | `dyperf` profiler | `/usr/local/bin/dyperf` |
 | Host 公共头文件 | `/usr/local/include/{dayan_*,npu_*}.h` |
 | Host runtime 静态/动态库 | `/usr/local/lib/libDayanRuntime.{a,so}` |
 | `pkg-config` 元数据 | `/usr/local/lib/pkgconfig/dayan-runtime.pc` |
-| Device 交叉编译头文件及 dycc 内部资源 | `/usr/local/lib/dayan/` |
+| Device 公共头文件及固件资源 | `/usr/local/lib/dayan/` |
 | BL1、公开 API ELF 和固件二进制 | `/usr/local/lib/dayan/firmware/` |
 
 Device 的 `stdio.h`、`stdlib.h` 等 freestanding 头文件不会放进系统
-`/usr/local/include`，避免覆盖 Host libc；它们由安装后的 `dycc` 从私有 SDK 目录自动
-加入。`DESTDIR` 只用于发行包暂存。安装后的 driver 会相对自身定位 SDK，也可用
-`DAYAN_ROOT` 或 `--dayan-root` 显式覆盖。
+`/usr/local/include`，避免覆盖 Host libc；外部编译器应从私有 SDK 目录引用这些头文件。
+`DESTDIR` 只用于发行包暂存。外部 dycc 使用自身安装的编译器资源；demo 构建会
+显式加入本仓库的公开头文件，并用 `DYCC_RUNTIME_LIBRARY` 指向本仓库 Runtime。
 
 Host 应用可用 `pkg-config --cflags --libs dayan-runtime` 获取编译和动态链接参数；静态
 链接时使用 `pkg-config --static --cflags --libs dayan-runtime`。
 
 ### dycc 算子编译器
 
-`host/dycc` 提供类似 `nvcc` 的 Dayan C++ compiler driver。源码使用 `__host__`、
+`dycc` 是独立安装的 Dayan C++ compiler driver。源码使用 `__host__`、
 `__device__` 和 `__kernel__` 标注；未标注的全局函数进入 Host 与 Device 两侧，所有
 全局变量则必须显式标注所属侧。算子源文件必须显式包含 `<dayan_kernel.h>`，以引用
 `npu_kernel_launch_attrs_t` 等公共类型。构建与调用示例：
 
 ```sh
-make dycc
-host/dycc/dycc -c demo.cpp -o build/demo.o
+dycc -c demo.cpp -o build/demo.o
 ```
 
 带 `-c` 时输出可供后续链接的 Host `.o`；不带 `-c` 时，dycc 会像 gcc 一样继续调用
 Host clang++ 并自动链接 `libDayanRuntime.a`：
 
 ```sh
-host/dycc/dycc operator.cpp main.cpp -o build/app
+dycc operator.cpp main.cpp -o build/app
 ```
 
 编译阶段产生的 Host `.o` 内部已经嵌入 RISC-V Device `.o`。自动生成的同名 kernel
@@ -150,7 +205,7 @@ wrapper 追加 `npu_kernel_launch_attrs_t *` 参数，并以线程安全的 stat
 缓存完成延迟加载。`dayan_server` 启动时注册 `npu-os-api.elf`；Host Runtime 只通过
 socket 提交 package 与 logical task，不接触固件符号表或物理拓扑。Host driver 产出
 `libDayanRuntime.a` 与 `libDayanRuntime.so`。
-完整选项、切分规则和同步/异步调用示例见 [`host/dycc/README.md`](host/dycc/README.md)。
+完整选项以外部编译器的 `dycc --help` 为准。
 - `host/driver/hal/`：多 Cluster/Core 设备访问与物理内存管理；
 - `host/driver/server/`：BL1/RPC Service、socket daemon 与 logical grid scheduler；
 - `host/driver/runtime/`：不暴露物理拓扑的应用对象接口；
@@ -210,17 +265,7 @@ QDMA IRQ 模式需要本地驱动扩展的 `/dev/qdma01000-user_irq0`；若没�
 无需创建 XDMA 名称的符号链接。完整配置与限制见
 [`Xilinx DMA 说明`](host/driver/hal/backend/xilinx_dma/README.md)。
 
-需要由一个脚本同时启动 Dayan-emu 与 Runtime server 时运行：
-
-```sh
-./run_dayan_emu_server.sh
-```
-
-脚本默认使用同级的 `dayan-emu` 及其 `deps/QEMU/build/dl-riscv64`，保持 MMU 和
-Shared Resource clear 协议匹配；可用 `DAYAN_EMU_DIR` 与 `QEMU_DL_BIN` 覆盖。
-脚本默认给 QEMU DRAM 和 HAL Normal memory 配置 4096 MiB，可用 `DAYAN_EMU_MEMORY_MIB` 同时覆盖两者。BL1 的 `RAM_SIZE` 仍只描述固件链接区域。
-
-脚本就绪后，在另一个终端运行：
+Server 就绪后，在另一个终端运行：
 
 ```sh
 DAYAN_SERVER_SOCKET=/tmp/dayan-server.sock build/demo/print_demo

@@ -1,5 +1,16 @@
 # Dayan kernel demos
 
+构建需要独立安装的 `dycc`，默认从 `PATH` 查找。本仓库不生成编译器。
+
+```sh
+make -C demo
+make -C demo DYCC=/opt/dayan/bin/dycc \
+  HOST_CC=/opt/host/bin/clang DEVICE_CC=/opt/dayan/bin/clang
+```
+
+构建脚本向外部 dycc 传入对应的 Host/Device C++ 驱动，并链接本仓库的 Runtime。
+
+
 该目录放置最小、可独立构建的 Dayan kernel 示例。目前包含 Device `printf`、
 FP32 Add、FP16/BF16 FlashAttention、Gated DeltaNet、BF16/FP8/FP4 矩阵乘，
 以及吞吐、延迟和调度探针。
@@ -115,7 +126,7 @@ IRQ 模式要求 QDMA 驱动提供扩展的 `user_irq0` 节点；没有该扩展
 `--dma-completion polling`（每轮请求休眠 1 微秒）。现有 `run_server.sh` 仍只检查
 XDMA 节点，QDMA 使用上述直接命令。demo 静态链接 Runtime，Runtime 更新后需要重新链接。
 设备端构建需要支持 Dayan 自定义指令的 LLVM 工具链，配置方式见
-[`host/dycc/README.md`](../host/dycc/README.md)。
+[仓库构建说明](../Readme.md#构建)。
 
 ## 性能采集
 
@@ -729,39 +740,12 @@ make -C demo ../build/demo/matmul_bf16_4c
 build/demo/matmul_bf16_4c
 ```
 
-可用 `./run_dayan_emu_server.sh` 启动四核 dayan_emu Server，再在另一终端运行上述命令。
 吞吐收益需以 RTL 测量为准。
 
-## 使用 Dayan-emu 运行
+## 运行四 Core 算子
 
-默认使用同级的 `dayan-emu` 和其配套的 QEMU。先在一个终端运行仓库根目录的
-`run_dayan_emu_server.sh`，再从另一个终端启动 demo。
-可通过 `DAYAN_EMU_DIR`、`QEMU_DL_BIN`、`NPU_DEVICE_PREFIX`、
-`DAYAN_EMU_HARTS` 和 `DAYAN_SERVER_SOCKET` 配置运行路径及连接。
-脚本会构建固件与 Host 工具，模拟器日志默认位于 `build/dayan_emu/dayan_emu.log`。
-它使用固定名称的 Dayan-emu IPC 资源，仅支持一个实例；已有模拟器运行时请复用其
-Server，不要另起脚本。
-
-单 Core matmul 可用以下两个终端运行：
-
-```sh
-# 终端一
-DAYAN_EMU_HARTS=1 ./run_dayan_emu_server.sh
-# 终端二
-build/demo/matmul_bf16_1c
-```
-
-模拟器日志为 `build/dayan_emu/dayan_emu.log`。测试多个独立 Task 时，可将
-`DAYAN_EMU_HARTS` 设为 4，并在 Host 的 `[M N K]` 后追加 Task 数。
-
-四 Core 版本固定启动 4 个 Hart，并以 Cluster mode 提交 `task_dim={4,1,1}`：
-
-```sh
-# 终端一
-DAYAN_EMU_HARTS=4 ./run_dayan_emu_server.sh
-# 终端二
-build/demo/matmul_bf16_4c
-```
+连接已启动的四核 Server，并运行 `build/demo/matmul_bf16_4c`。
+非默认 socket 通过 `DAYAN_SERVER_SOCKET` 指定。
 
 M 维在两行 Core 之间连续等分，各行 Core 按 512 行推进；N 维按 384 列 tile
 交错分给两列 Core。默认 case 每核负责 `512×768` 个输出，M 方向包含一个
@@ -769,7 +753,6 @@ M 维在两行 Core 之间连续等分，各行 Core 按 512 行推进；N 维�
 `MAT_K` 和窄 DMA 请求处理，不要求 K 是 256 的整数倍。
 每对 Loader 通过 Shared Resource 选举 DRAM 加载者，对端从其 URAM 复制同一份输入。
 最后一个 K 分片完成后发布对应 C slice，Post 写回并异步消费，随后释放该缓冲。
-dayan_emu 日志默认位于 `build/dayan_emu/dayan_emu.log`。
 
 ## 四 Core FP8 / FP4 matmul
 
@@ -831,9 +814,7 @@ LSU 与 MAT 使用一致映射，跨核复制仍直接搬运物理字节。
 
 ```sh
 make -C demo ../build/demo/matmul_fp8_4c ../build/demo/matmul_fp4_4c
-# 终端一：启动四核 Dayan-emu
-DAYAN_EMU_HARTS=4 ./run_dayan_emu_server.sh
-# 终端二：运行默认尺寸并逐元素校验 CPU 参考结果
+# 连接已启动的四核 Server，运行默认尺寸并逐元素校验 CPU 参考结果
 build/demo/matmul_fp8_4c
 build/demo/matmul_fp4_4c
 ```

@@ -14,35 +14,31 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
-GCC=riscv64-unknown-elf-gcc
-OBJCOPY=riscv64-unknown-elf-objcopy
-OBJDUMP=riscv64-unknown-elf-objdump
-QEMU ?= qemu-system-riscv64
-DEBUG_ELF?=../../build/device/npu-os.elf
+include ../../toolchain.mk
 
-.PHONY: clean all testDbg
+.PHONY: clean all
 .ONESHELL:
 
 all: bootrom.img bootrom.elf bootrom.objdump
 
 %.objdump: %.elf
-	$(OBJDUMP) $< -S >$@
+	$(DEVICE_OBJDUMP) $< -S >$@
 
 %.img: %.bin
 	dd if=$< of=$@ bs=128 conv=sync
 
 %.bin: %.elf
-	$(OBJCOPY) -O binary $< $@
+	$(DEVICE_OBJCOPY) -O binary $< $@
 
-%.elf: %.S linker.ld
-	$(GCC) -march=rv64g -Tlinker.ld -g $< -nostdlib -static -Wl,--no-gc-sections -o $@
+%.elf: %.S linker.ld .toolchain
+	$(DEVICE_CC) --target=riscv64-unknown-elf -march=rv64g -fuse-ld=$(DEVICE_LD) -Tlinker.ld -g $< -nostdlib -static -Wl,--no-gc-sections -o $@
 
 clean:
-	rm -f *.elf *.img *.objdump *.bin
+	rm -f *.elf *.img *.objdump *.bin .toolchain .toolchain.tmp
 
-testDbg:
-	test -f "$(DEBUG_ELF)"
-	export QEMU="$(QEMU)"
-	export QEMU_FLAGS="-bios $(CURDIR)/bootrom.elf -machine dayan-v0 -nographic -m 4096"
-	setsid ./run_bg.sh $$$$ &
-	exec gdb-multiarch -q "$(DEBUG_ELF)" -ex "target remote localhost:1234" -ex "b *0x80000000"
+.PHONY: FORCE
+.toolchain: FORCE
+	@printf '%s\n' '$(DEVICE_CC)' '$(DEVICE_LD)' \
+		'$(DEVICE_OBJCOPY)' '$(DEVICE_OBJDUMP)' > $@.tmp
+	@if cmp -s $@.tmp $@; then rm -f $@.tmp; else mv -f $@.tmp $@; fi
+FORCE:

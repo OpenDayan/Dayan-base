@@ -48,9 +48,7 @@ for destination in "$bindir" "$includedir" "$libdir" "$datadir" \
 done
 
 required=(
-    "$root/build/host/dycc/dycc-bin"
     "$root/build/host/dyperf/dyperf"
-    "$root/build/host/dyrun/dyrun"
     "$root/build/host/driver/libDayanRuntime.a"
     "$root/build/host/driver/libDayanRuntime.so"
     "$root/build/host/driver/libnpu_runtime.a"
@@ -78,16 +76,12 @@ documentation_target="$destdir$datadir/doc/dayan"
 
 "$install_tool" -d "$destdir$bindir" "$host_include_target" \
     "$library_target" "$sdk_target/include/api" \
-    "$sdk_target/host/include" "$sdk_target/host/dycc/include" \
+    "$sdk_target/host/include" \
     "$sdk_target/host/driver/hal" "$sdk_target/host/driver/server" \
     "$firmware_target" "$pkgconfig_target" "$documentation_target"
 
-"$install_tool" -m 0755 "$root/build/host/dycc/dycc-bin" \
-    "$destdir$bindir/dycc"
 "$install_tool" -m 0755 "$root/build/host/dyperf/dyperf" \
     "$destdir$bindir/dyperf"
-"$install_tool" -m 0755 "$root/build/host/dyrun/dyrun" \
-    "$destdir$bindir/dyrun"
 "$install_tool" -m 0755 "$root/build/host/driver/dayan_server" \
     "$destdir$bindir/"
 "$install_tool" -m 0644 "$root/build/host/driver/libDayanRuntime.a" \
@@ -104,8 +98,6 @@ documentation_target="$destdir$datadir/doc/dayan"
     "$sdk_target/include/api/"
 "$install_tool" -m 0644 "$root/host/include/"*.h \
     "$sdk_target/host/include/"
-"$install_tool" -m 0644 "$root/host/dycc/include/dayan_compiler.h" \
-    "$sdk_target/host/dycc/include/"
 "$install_tool" -m 0644 "$root/host/driver/hal/include/"*.h \
     "$sdk_target/host/driver/hal/"
 "$install_tool" -m 0644 "$root/host/driver/server/server.h" \
@@ -121,20 +113,14 @@ documentation_target="$destdir$datadir/doc/dayan"
     "$firmware_target/"
 "$install_tool" -m 0644 "$root/Readme.md" \
     "$documentation_target/README.md"
-"$install_tool" -m 0644 "$root/host/dycc/README.md" \
-    "$documentation_target/dycc.md"
 "$install_tool" -m 0644 "$root/host/driver/README.md" \
     "$documentation_target/driver.md"
 "$install_tool" -m 0644 "$root/host/dyperf/README.md" \
     "$documentation_target/dyperf.md"
-"$install_tool" -m 0644 "$root/host/dyrun/README.md" \
-    "$documentation_target/dyrun.md"
 "$install_tool" -m 0644 "$root/device/BAREMETAL.md" \
     "$documentation_target/baremetal.md"
 
-echo "install-dayan: dycc       -> $bindir/dycc"
 echo "install-dayan: dyperf     -> $bindir/dyperf"
-echo "install-dayan: dyrun      -> $bindir/dyrun"
 echo "install-dayan: server     -> $bindir/dayan_server"
 echo "install-dayan: Host SDK   -> $includedir, $libdir"
 echo "install-dayan: Device SDK -> $sdkdir"

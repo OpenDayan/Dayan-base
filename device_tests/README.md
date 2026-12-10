@@ -34,11 +34,11 @@ make -C device_tests clean           # Remove build/device_tests only
 
 Build tests explicitly with the targets above. The device Makefile supplies the same
 compiler, ABI, configuration and linker symbols to both the library and
-the tests. `CLANG`, `CLANGXX`, `HARTS` and the other device build settings can be
+the tests. `DEVICE_CC`, `DEVICE_CXX`, `HARTS` and the other device build settings can be
 passed on the make command line. Dependencies on included headers are tracked.
 
-Run `make device-tests` from the Dayan-emu repository to execute the images.
-Set `DAYAN_BASE_DIR` to use a separate Dayan-base checkout.
+Load the generated images in an external RTL test environment. This repository
+only builds the images; it does not launch a simulator.
 
 The ELF entry and the BIN load address are `0x80000000`. Default output uses
 a fixed 4096-byte DRAM circular buffer, retaining the most recent bytes without
@@ -69,9 +69,9 @@ regions and the simulator completion protocol.
 | `schema_version` | Write `1` for the current format |
 | `name` | Test label for logs and artifacts; the directory determines the binary name |
 | `memory_init` | Optional array of regions to initialize before execution |
-| `compare` | Nonempty array of regions to compare between QEMU and RTL |
+| `compare` | Nonempty array of output regions for external reference/RTL comparison |
 | `mailbox` | Optional override of the sim driver's ALIVE/DONE protocol; requires matching platform code |
-| `timeout` | Optional positive integers: `alive_cycles` (default 100000), `done_cycles` (100000000), `qemu_seconds` (120) |
+| `timeout` | Optional positive integers: `alive_cycles` (default 100000), `done_cycles` (100000000) |
 
 Each region specifies `name`, `base` and `size` in bytes. Encode addresses as
 hexadecimal strings without separators, such as `"0x84000000"`.
@@ -93,4 +93,4 @@ line immediately below the test data reservation and is excluded from the test h
 ```
 
 See [the platform protocol](../device/BAREMETAL.md#simulation-completion-protocol)
-for ordering, failure handling and the QEMU boot handshake.
+for ordering and failure handling.

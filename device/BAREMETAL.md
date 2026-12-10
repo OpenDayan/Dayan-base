@@ -123,7 +123,7 @@ URAM and TCSR resources start at physical group zero and are reused after the
 preceding test finishes.
 
 The default weak `platform_print(data, size)` writes to a fixed DRAM circular
-buffer. It requires no UART model in QEMU or RTL. Local tests serialize output
+buffer. It requires no UART model in RTL. Local tests serialize output
 on Hart 0; the default hook assumes a single writer.
 
 | Address | Contents |
@@ -138,7 +138,7 @@ is stored at `0x83ffefc0 + (n % 4096)`; new output overwrites the oldest bytes.
 Each print flushes and fences the data before publishing and flushing the byte
 count. Given count `written`, retain `min(written, 4096)` bytes starting at
 `(written - min(written, 4096)) % 4096`, wrapping at the end of the buffer.
-The sim QEMU and RTL program runners export these bytes in chronological order
+External RTL program runners export these bytes in chronological order
 as `device_console.log` in the corresponding artifact directory, including on
 failure when the initialized buffer is available. No metadata field is needed.
 
@@ -158,11 +158,9 @@ The normal Host/RPC boot path does not call the test hooks or publish this statu
 | `0x83ffffc0` | ALIVE | Hart 0 writes `0xcafe0001` when test platform initialization starts |
 | `0x83ffffc8` | RESULT | Hart 0 writes the signed aggregate return code, zero for success |
 | `0x83ffffd0` | DONE | Hart 0 writes `0xdead0001` after publishing RESULT |
-| `0x83ffffe0` | Launch flag | QEMU runner writes `1` after loading the binary and input data |
-| `0x83ffffe8` | Launch entry | QEMU runner writes the entry address, normally `0x80000000` |
 
 `platform_test_init` clears stale ALIVE, RESULT and DONE words before publishing
-ALIVE. It preserves the simulator's launch words. An Atomic Cache setup error
+ALIVE. An Atomic Cache setup error
 publishes RESULT `-EIO` and DONE before halting. Otherwise, the launcher publishes
 RESULT/DONE once, after all descriptors, child threads and output have finished.
 Failed descriptors still allow the remaining descriptors to run.
@@ -175,14 +173,15 @@ returns. Board overrides of these hooks must retain the same publication rules
 when used with this simulator protocol.
 
 Simulation metadata must select these ALIVE/DONE addresses and include
-`mailbox.result: { "addr": "0x83ffffc8", "value": 0 }`. QEMU and RTL wait for
+`mailbox.result: { "addr": "0x83ffffc8", "value": 0 }`. External runners wait for
 DONE and then check RESULT before comparing output. A nonzero RESULT fails the
 run even if both backends produced identical bytes. A hang that never publishes
 DONE is still handled by the simulator's timeout.
 
 ## Validation
 
-Run `make device-tests` from the Dayan-emu repository to build and execute the
-test images. Use `DEVICE_TESTS=smoke_test` to select a single test. The default
+Run `make device-tests` to build the test images, or
+`make -C device_tests smoke_test` to build one image. Execution is managed by
+the external RTL test environment. The default
 archive hook publishes the device console through the DRAM circular buffer and
 reports completion through the mailbox.

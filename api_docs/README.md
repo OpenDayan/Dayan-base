@@ -23,7 +23,7 @@ make -C api_docs check
 - HAL：`host/driver/hal/include/{npu_hal_config,hal,dataplane}.h`；
 - Service：`host/driver/server/{service,server}.h`；
 - Runtime：`host/include/{npu_runtime,npu_package,dayan_kernel,dayan_runtime}.h`，以及
-  `host/dycc/include/dayan_compiler.h` 的源码标注；
+  外部 dycc 提供的源码标注；
 - RPC：`device/include/rpc.h` 中的命令、共享描述符和模块接口；
 - dapi：`device/include/api/*.h` 与 `device/dayan-api.symbols`。
 

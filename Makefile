@@ -14,6 +14,8 @@
 # See the Mulan PSL v2 for more details.
 #***************************************************************************************
 
+include toolchain.mk
+
 INSTALL     ?= install
 
 PREFIX      ?= /usr/local
@@ -26,10 +28,10 @@ DAYAN_SDKDIR ?= $(LIBDIR)/dayan
 DAYAN_FIRMWAREDIR ?= $(DAYAN_SDKDIR)/firmware
 
 .PHONY: all clean check install device device-bl0 device-tests docs docs-check \
-	host-driver host-driver-check dycc dycc-check dyperf dyperf-check \
+	host-driver host-driver-check dyperf dyperf-check \
 	demo demo-check
 
-all: device host-driver dycc dyperf demo
+all: device host-driver dyperf demo
 
 device:
 	$(MAKE) -C device all
@@ -46,19 +48,13 @@ host-driver:
 host-driver-check: host-driver
 	$(MAKE) -C host/driver check
 
-dycc: host-driver
-	$(MAKE) -C host/dycc all
-
-dycc-check: dycc
-	$(MAKE) -C host/dycc check
-
 dyperf: host-driver
 	$(MAKE) -C host/dyperf all
 
 dyperf-check: host-driver-check
 	$(MAKE) -C host/dyperf check
 
-demo: host-driver dycc
+demo: host-driver
 	$(MAKE) -C demo all
 
 demo-check: demo
@@ -70,7 +66,7 @@ docs:
 docs-check:
 	$(MAKE) -C dayan_kernel_docs check
 
-check: host-driver-check dycc-check dyperf-check demo-check
+check: host-driver-check dyperf-check demo-check
 
 install: all
 	PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)" BINDIR="$(BINDIR)" \

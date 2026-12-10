@@ -91,8 +91,8 @@ __kernel__ void add_fp32_macro(const float *a, const float *b, float *c)
     __tx_macro_tcsr_write<MACRO_DSTSWIZZLEMBS>(0);
 
     /* Calc: C = A + B in URAM. */
-    __tx_macro_elemwise_add_fp32<0, 0>((long)c_uram, (long)a_uram,
-                                        (long)b_uram);
+    __tx_macro_elemwise_vv_add_fp32<0>((long)c_uram, (long)a_uram,
+                                      (long)b_uram);
     dayan_wait_macro();
 
     /* Store C from URAM to Device memory. */

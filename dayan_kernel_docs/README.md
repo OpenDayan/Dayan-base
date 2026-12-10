@@ -25,7 +25,7 @@ make check
 ## 内容来源
 
 - `device/include/api/*.h` 和 `device/dayan-api.symbols` 定义 Device 公开接口；
-- `host/dycc/`、`host/include/dayan_kernel.h` 定义源码切分和 Host wrapper；
+- 外部 `dycc` 负责源码切分，`host/include/dayan_kernel.h` 定义 Host wrapper 接口；
 - `host/driver/` 定义 Host HAL、Service、Runtime、加载、内存和 RPC 行为；
 - `device/include/{context,rpc,thread,trap}.h` 中的静态断言约束内部 ABI；
 - `device/linker.ld`、`device/Makefile` 和硬件寄存器文档约束地址与镜像布局。

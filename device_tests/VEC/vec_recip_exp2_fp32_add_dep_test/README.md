@@ -43,8 +43,4 @@
 
 ```sh
 make -C dayan-base/device_tests VEC/vec_recip_exp2_fp32_add_dep_test
-cd dayan-base/sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/VEC/vec_recip_exp2_fp32_add_dep_test
 ```
-
-QEMU 侧通过后生成 `sim/sim/ref/<name>/` 参考 artifact，供 RTL 对拍。

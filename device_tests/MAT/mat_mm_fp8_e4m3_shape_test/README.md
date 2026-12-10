@@ -14,7 +14,7 @@ FP8 E4M3 单 MM（dtype=0x04）：M=3/N=16/K=32，stride 32/32/96，含最大有
 设备侧保留填数和 padding 哨兵播种，不做尾部自判断；完整输出由 ref/dut 对拍；URAM 8K slab
 （a/in@0、b/ker@8K、c/out@16K）；MAT 指令由 DAYAN_TEST 主线程直接发射。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_fp8_e4m3_shape_test

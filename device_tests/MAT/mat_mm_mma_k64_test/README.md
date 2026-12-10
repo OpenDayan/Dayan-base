@@ -13,10 +13,8 @@ K=64 满行（无 K 尾块）基线：mm 初始化 + mma 累加两条路径。
 直接发射（资源块已声明 mat_tcsr_count，无需样例的 worker 线程）；逐 64B 分块
 DMA 语义与样例一致。
 
-## 构建运行
+## 构建
 
 ```sh
 make -C dayan-base/device_tests MAT/mat_mm_mma_k64_test
-cd sim && python3 tools/dayan_emu_runner.py \
-  ../dayan-base/device_tests/MAT/mat_mm_mma_k64_test
 ```
